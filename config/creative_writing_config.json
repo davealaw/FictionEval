@@ -1,0 +1,28 @@
+{
+  "generator_model": "llama-3.2-3b-instruct",
+  "evaluator_model": "qwen2.5-7b-instruct",
+  "prompts_file": "creative_prompts.jsonl",
+  "output_dir": "creative_output",
+  "auto_load_models": true,
+  "cleanup_models": false,
+  "verbose": true,
+  "log_level": "INFO",
+  "enable_progress_bars": true,
+  "retry_failed_operations": true,
+  "max_retries": 3,
+  "retry_delay": 1.0,
+  "generation": {
+    "temperature": 0.9,
+    "max_tokens": 2500,
+    "top_p": 0.95,
+    "top_k": 50,
+    "repeat_penalty": 1.05,
+    "system_prompt": "You are an imaginative storyteller who creates vivid, emotionally engaging short stories with rich descriptions, compelling characters, and unexpected plot twists. Focus on creativity and originality over strict adherence to conventional narrative structures."
+  },
+  "evaluation": {
+    "temperature": 0.1,
+    "max_tokens": 800,
+    "criteria": ["creativity", "emotional_impact", "imagery", "character_depth", "originality", "narrative_flow"],
+    "system_prompt": "You are a creative writing instructor who evaluates stories for artistic merit, emotional resonance, vivid imagery, character development, originality, and narrative flow. Focus on the story's ability to engage readers and evoke emotions."
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "generator_model": "llama-3.1-70b-instruct",
+  "evaluator_model": "qwen2.5-72b-instruct",
+  "prompts_file": "comprehensive_prompts.jsonl",
+  "output_dir": "comprehensive_analysis",
+  "auto_load_models": true,
+  "cleanup_models": false,
+  "verbose": true,
+  "log_level": "INFO",
+  "enable_progress_bars": true,
+  "retry_failed_operations": true,
+  "max_retries": 4,
+  "retry_delay": 1.5,
+  "generation": {
+    "temperature": 0.8,
+    "max_tokens": 4000,
+    "top_p": 0.92,
+    "top_k": 60,
+    "repeat_penalty": 1.08,
+    "system_prompt": "You are a master storyteller who creates sophisticated, multi-layered narratives with complex characters, intricate plots, rich world-building, and profound themes. Your stories should demonstrate advanced literary techniques and deep emotional resonance."
+  },
+  "evaluation": {
+    "temperature": 0.05,
+    "max_tokens": 1500,
+    "criteria": ["grammar", "engagement", "originality", "character", "plot", "dialogue", "setting", "theme", "style", "pacing"],
+    "system_prompt": "You are a comprehensive literary analyst who evaluates stories across multiple dimensions including technical writing quality, reader engagement, creative originality, character development, plot structure, dialogue quality, setting description, thematic depth, writing style, and narrative pacing. Provide detailed, nuanced analysis with specific examples."
+  }
+}

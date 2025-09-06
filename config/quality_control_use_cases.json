@@ -1,0 +1,297 @@
+{
+  "academic_research_quality_control": {
+    "description": "High-reliability configuration for academic research with comprehensive quality monitoring",
+    "generator_model": "llama-3.1-70b-instruct",
+    "evaluator_model": "qwen2.5-72b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 0.8,
+      "max_tokens": 3000,
+      "top_p": 0.92,
+      "system_prompt": "You are a master storyteller creating sophisticated narratives for academic analysis."
+    },
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 1500,
+      "criteria": ["grammar", "engagement", "originality", "character", "plot", "dialogue", "setting", "theme"],
+      "system_prompt": "You are a rigorous literary analyst providing detailed evaluations for academic research.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": true,
+        "stop_reason_thresholds": {
+          "length": 0.95,
+          "max_tokens": 0.95,
+          "error": 0.99,
+          "timeout": 0.99,
+          "interrupted": 0.95,
+          "stop": 0.02,
+          "eos": 0.02,
+          "end_of_text": 0.02
+        },
+        "retry_policy": {
+          "max_retries": 5,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 2.0,
+          "retry_delay": 3.0,
+          "temperature_adjustment": -0.02
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.9
+      }
+    },
+    "output": {
+      "save_detailed_logs": true,
+      "include_quality_metrics": true
+    }
+  },
+
+  "creative_writing_workshop_quality_control": {
+    "description": "Balanced configuration for creative writing workshops with moderate quality control",
+    "generator_model": "llama-3.2-8b-instruct",
+    "evaluator_model": "qwen2.5-14b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 0.9,
+      "max_tokens": 2500,
+      "top_p": 0.95,
+      "system_prompt": "You are an imaginative storyteller creating vivid, emotionally engaging stories."
+    },
+    "evaluation": {
+      "temperature": 0.1,
+      "max_tokens": 800,
+      "criteria": ["creativity", "emotional_impact", "imagery", "originality", "engagement"],
+      "system_prompt": "You are a creative writing instructor evaluating artistic merit and emotional resonance.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": false,
+        "stop_reason_thresholds": {
+          "length": 0.8,
+          "max_tokens": 0.8,
+          "error": 0.9,
+          "timeout": 0.9,
+          "stop": 0.1,
+          "eos": 0.1
+        },
+        "retry_policy": {
+          "max_retries": 3,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 1.5,
+          "retry_delay": 1.5,
+          "temperature_adjustment": -0.1
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.75
+      }
+    }
+  },
+
+  "production_benchmarking_quality_control": {
+    "description": "Production-ready configuration for automated benchmarking with efficient quality control",
+    "generator_model": "llama-3.1-8b-instruct",
+    "evaluator_model": "qwen2.5-7b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 0.7,
+      "max_tokens": 2000,
+      "top_p": 0.9,
+      "system_prompt": "You are a skilled storyteller creating well-structured narratives."
+    },
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 600,
+      "criteria": ["grammar", "engagement", "originality", "character"],
+      "system_prompt": "You are an efficient literary evaluator providing consistent, reliable assessments.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": true,
+        "stop_reason_thresholds": {
+          "length": 0.85,
+          "max_tokens": 0.85,
+          "error": 0.95,
+          "timeout": 0.95,
+          "stop": 0.05,
+          "eos": 0.05
+        },
+        "retry_policy": {
+          "max_retries": 2,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 1.8,
+          "retry_delay": 1.0,
+          "temperature_adjustment": -0.05
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.8
+      }
+    },
+    "output": {
+      "batch_size": 10,
+      "progress_reporting": true
+    }
+  },
+
+  "rapid_prototyping_minimal_quality_control": {
+    "description": "Fast configuration for rapid prototyping with minimal quality overhead",
+    "generator_model": "llama-3.2-3b-instruct",
+    "evaluator_model": "llama-3.2-3b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 0.8,
+      "max_tokens": 1500,
+      "top_p": 0.9,
+      "system_prompt": "You are a storyteller creating engaging short stories."
+    },
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 300,
+      "criteria": ["grammar", "engagement"],
+      "system_prompt": "You are an evaluator providing quick, focused assessments.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": false,
+        "stop_reason_thresholds": {
+          "length": 0.7,
+          "error": 0.8,
+          "stop": 0.2
+        },
+        "retry_policy": {
+          "max_retries": 1,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": false,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 1.3,
+          "retry_delay": 0.5,
+          "temperature_adjustment": -0.05
+        },
+        "quality_reporting": false,
+        "min_confidence_threshold": 0.6
+      }
+    }
+  },
+
+  "model_comparison_quality_control": {
+    "description": "Configuration for comparing multiple models with detailed quality tracking",
+    "generator_model": "llama-3.1-8b-instruct",
+    "evaluator_model": "qwen2.5-14b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 0.75,
+      "max_tokens": 2000,
+      "system_prompt": "You are a storyteller creating narratives for comparative analysis."
+    },
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "criteria": ["grammar", "engagement", "originality", "character", "plot"],
+      "system_prompt": "You are a comparative literary analyst providing detailed, consistent evaluations.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": false,
+        "stop_reason_thresholds": {
+          "length": 0.9,
+          "max_tokens": 0.9,
+          "error": 0.95,
+          "stop": 0.05,
+          "eos": 0.05
+        },
+        "retry_policy": {
+          "max_retries": 3,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 1.6,
+          "retry_delay": 2.0,
+          "temperature_adjustment": -0.03
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.85
+      }
+    },
+    "output": {
+      "include_model_comparison": true,
+      "detailed_quality_analysis": true
+    }
+  },
+
+  "stress_testing_quality_control": {
+    "description": "Configuration for stress testing with aggressive quality control",
+    "generator_model": "llama-3.2-1b-instruct",
+    "evaluator_model": "llama-3.2-3b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 1.0,
+      "max_tokens": 1000,
+      "top_p": 0.95,
+      "system_prompt": "You are a storyteller pushing creative boundaries."
+    },
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 400,
+      "criteria": ["grammar", "coherence", "creativity"],
+      "system_prompt": "You are an evaluator assessing experimental creative output.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": true,
+        "stop_reason_thresholds": {
+          "length": 0.95,
+          "max_tokens": 0.95,
+          "error": 0.99,
+          "timeout": 0.99,
+          "interrupted": 0.95,
+          "stop": 0.01,
+          "eos": 0.01
+        },
+        "retry_policy": {
+          "max_retries": 4,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 2.5,
+          "retry_delay": 1.0,
+          "temperature_adjustment": -0.15
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.95
+      }
+    }
+  },
+
+  "lightweight_quality_monitoring": {
+    "description": "Minimal quality monitoring without retries for maximum speed",
+    "generator_model": "llama-3.2-3b-instruct",
+    "evaluator_model": "qwen2.5-7b-instruct",
+    "prompts_file": "data/story_prompts.jsonl",
+    "generation": {
+      "temperature": 0.7,
+      "max_tokens": 1500,
+      "system_prompt": "You are a storyteller creating engaging narratives."
+    },
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 400,
+      "criteria": ["grammar", "engagement", "originality"],
+      "system_prompt": "You are an evaluator providing efficient assessments.",
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": false,
+        "stop_reason_thresholds": {
+          "length": 0.5,
+          "error": 0.7,
+          "stop": 0.3
+        },
+        "retry_policy": {
+          "max_retries": 0,
+          "retry_on_incomplete": false,
+          "retry_on_unreliable": false
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.3
+      }
+    }
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "basic_quality_control": {
+    "generator_model": "llama-3.2-3b",
+    "evaluator_model": "qwen2.5-7b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 512,
+      "criteria": ["grammar", "engagement", "originality"],
+      "quality_control_config": {
+        "enabled": true,
+        "min_confidence_threshold": 0.7,
+        "retry_policy": {
+          "max_retries": 2,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true
+        }
+      }
+    }
+  },
+  
+  "advanced_quality_control": {
+    "generator_model": "llama-3.2-3b",
+    "evaluator_model": "qwen2.5-7b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "criteria": ["grammar", "engagement", "originality", "character", "plot"],
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": true,
+        "stop_reason_thresholds": {
+          "length": 0.8,
+          "max_tokens": 0.8,
+          "error": 0.9,
+          "timeout": 0.9,
+          "interrupted": 0.8,
+          "stop": 0.1,
+          "eos": 0.1
+        },
+        "retry_policy": {
+          "max_retries": 3,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 1.5,
+          "retry_delay": 1.0,
+          "temperature_adjustment": -0.1
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.8
+      }
+    }
+  },
+  
+  "conservative_quality_control": {
+    "generator_model": "llama-3.2-3b",
+    "evaluator_model": "qwen2.5-7b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 512,
+      "criteria": ["grammar", "engagement"],
+      "quality_control_config": {
+        "enabled": true,
+        "retry_policy": {
+          "max_retries": 1,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": false,
+          "retry_delay": 0.5
+        },
+        "min_confidence_threshold": 0.9,
+        "quality_reporting": false
+      }
+    }
+  },
+  
+  "disabled_quality_control": {
+    "generator_model": "llama-3.2-3b",
+    "evaluator_model": "qwen2.5-7b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 512,
+      "criteria": ["grammar", "engagement", "originality"],
+      "quality_control_config": false
+    }
+  },
+  
+  "research_quality_control": {
+    "generator_model": "llama-3.1-70b",
+    "evaluator_model": "qwen2.5-72b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 1024,
+      "criteria": ["grammar", "engagement", "originality", "character", "plot", "dialogue", "setting", "theme"],
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": true,
+        "stop_reason_thresholds": {
+          "length": 0.9,
+          "max_tokens": 0.9,
+          "error": 0.95,
+          "timeout": 0.95,
+          "stop": 0.05,
+          "eos": 0.05
+        },
+        "retry_policy": {
+          "max_retries": 5,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 2.0,
+          "retry_delay": 2.0,
+          "temperature_adjustment": -0.05
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.85
+      }
+    }
+  },
+  
+  "fast_prototyping_quality_control": {
+    "generator_model": "llama-3.2-3b",
+    "evaluator_model": "qwen2.5-7b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.1,
+      "max_tokens": 256,
+      "criteria": ["grammar", "engagement"],
+      "quality_control_config": {
+        "enabled": true,
+        "retry_policy": {
+          "max_retries": 1,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": false,
+          "retry_delay": 0.5
+        },
+        "min_confidence_threshold": 0.6,
+        "quality_reporting": false
+      }
+    }
+  },
+  
+  "high_reliability_quality_control": {
+    "generator_model": "llama-3.1-8b",
+    "evaluator_model": "qwen2.5-14b",
+    "prompts_file": "data/story_prompts.jsonl",
+    "evaluation": {
+      "temperature": 0.0,
+      "max_tokens": 800,
+      "criteria": ["grammar", "engagement", "originality", "character", "plot"],
+      "quality_control_config": {
+        "enabled": true,
+        "auto_adjust_parameters": false,
+        "stop_reason_thresholds": {
+          "length": 0.95,
+          "error": 0.99,
+          "stop": 0.01
+        },
+        "retry_policy": {
+          "max_retries": 4,
+          "retry_on_incomplete": true,
+          "retry_on_unreliable": true,
+          "retry_with_increased_tokens": true,
+          "token_increase_factor": 1.8,
+          "retry_delay": 1.5,
+          "temperature_adjustment": -0.02
+        },
+        "quality_reporting": true,
+        "min_confidence_threshold": 0.95
+      }
+    }
+  }
+}

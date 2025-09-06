@@ -1,0 +1,23 @@
+{
+  "generator_model": "llama-3.2-3b-instruct",
+  "evaluator_model": "qwen2.5-7b-instruct",
+  "prompts_file": "story_prompts.jsonl",
+  "output_dir": "results",
+  "auto_load_models": true,
+  "cleanup_models": false,
+  "verbose": false,
+  "generation": {
+    "temperature": 0.8,
+    "max_tokens": 1800,
+    "top_p": 0.9,
+    "top_k": 40,
+    "repeat_penalty": 1.1,
+    "system_prompt": "You are a creative storyteller who writes engaging, original short stories with vivid descriptions and compelling characters."
+  },
+  "evaluation": {
+    "temperature": 0.0,
+    "max_tokens": 600,
+    "criteria": ["grammar", "engagement", "originality", "character", "plot_structure"],
+    "system_prompt": "You are an expert literary critic who evaluates stories based on technical writing quality, reader engagement, creative originality, character development, and plot structure."
+  }
+}
