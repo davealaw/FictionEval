@@ -12,7 +12,7 @@ DEFAULT_CONFIG = {
         "topPSampling": 1.0,
         "topKSampling": 0,
         "repeatPenalty": 1.00,
-        "maxTokens": 3000
+        "maxTokens": 5000
     }
 }
 

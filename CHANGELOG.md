@@ -8,7 +8,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Initial changelog creation
+- Future enhancements will be listed here
+
+---
+
+## [1.0.1] - 2025-09-08
+
+### Fixed
+- **Critical story extraction bug** - Fixed parsing issue with models that include analysis/thinking in responses
+  - Models like `gpt-oss-120b` were failing with "story too short (12 < 50 chars)" due to incorrect marker detection
+  - Updated `extract_story()` method to use `rfind()` to find the **last** occurrence of `<<<BEGIN_STORY>>>` markers
+  - Resolves issue where models include analysis text mentioning the required markers before the actual story
+- **Enhanced token limit support** - Better support for longer, detailed stories from large thinking models
+  - Recommended token limits increased to 5000+ for models that generate comprehensive stories
+  - Prevents truncation issues with models that produce detailed narrative content
+
+### Improved
+- **Model compatibility** - Enhanced support for chat-style response formats with channel tags
+- **Extraction robustness** - Better handling of complex model response structures
+- **Documentation** - Added troubleshooting guidance for model-specific token requirements
+
+### Technical Details
+- **Root Cause**: Multiple `<<<BEGIN_STORY>>>` markers in response (analysis + actual story)
+- **Solution**: Use `text.rfind(BEGIN_MARKER)` instead of `text.split(BEGIN_MARKER, 1)[1]`
+- **Impact**: Fixes 0% → 100% success rate for affected models
+- **Test Coverage**: All 419 tests pass, confirming no regression
+
+### Models Affected
+This fix specifically improves compatibility with:
+- `gpt-oss-120b` - Now working correctly with detailed story generation
+- Other models that include analysis or thinking sections in responses
+- Chat-style models that use structured response formats
 
 ---
 

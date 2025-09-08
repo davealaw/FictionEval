@@ -166,12 +166,21 @@ class StoryGenerator:
     def extract_story(text: str) -> tuple[str, dict]:
         meta = {"has_markers": False, "ended_cleanly": False, "removed_think": False}
 
-        # 1) Contract extraction
-        if BEGIN in text and END in text:
+        # 1) Contract extraction using correct markers
+        if BEGIN_MARKER in text and END_MARKER in text:
             meta["has_markers"] = True
-            story = text.split(BEGIN, 1)[1].split(END, 1)[0].strip()
-            meta["ended_cleanly"] = True
-            return story, meta
+            
+            # Find the LAST occurrence of BEGIN_MARKER to avoid analysis text
+            begin_idx = text.rfind(BEGIN_MARKER)
+            end_idx = text.find(END_MARKER, begin_idx)
+            
+            if begin_idx != -1 and end_idx != -1:
+                story_start = begin_idx + len(BEGIN_MARKER)
+                story = text[story_start:end_idx].strip()
+                meta["ended_cleanly"] = True
+                return story, meta
+            else:
+                meta["ended_cleanly"] = False
 
         # 2) Remove common thought wrappers (fallback)
         cleaned = text
@@ -222,6 +231,11 @@ class StoryGenerator:
         # 3) Length check on the cleaned text
         if len(cleaned_story) < min_length:
             logger.warning(f"Story validation failed: story too short ({len(cleaned_story)} < {min_length} chars)")
+            logger.warning(f"   Original raw response length: {len(story)} chars")
+            logger.warning(f"   Cleaned story repr: {repr(cleaned_story)}")
+            logger.warning(f"   Extraction metadata: {meta}")
+            if len(story) > 0:
+                logger.warning(f"   Raw story preview (first 200 chars): {repr(story[:200])}")
             return False
 
         # 4) Common failure indicators (check the cleaned text, not the raw)
