@@ -12,6 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.2] - 2025-09-18
+
+### Fixed
+- **Batch runner table formatting** - Fixed duplicate "Total" columns and clarified "Average" calculation in model comparison table
+  - Eliminated confusing duplicate "Total" columns showing different values (17.86 and 35.72)
+  - "Average" is now correctly calculated as the arithmetic mean of the 4 base evaluation criteria
+  - "Total" is now clearly the sum of individual criterion scores (Character + Engagement + Grammar + Originality)
+  - Improved table readability with proper column alignment and meaningful labels
+
+### Technical Details
+- **Root Cause**: Table logic was including aggregate score types ("total", "average") as individual columns
+- **Solution**: Filter out aggregate keys and compute Total/Average from base metrics only
+- **Impact**: Clean, intuitive model comparison tables with correct arithmetic
+- **Example**: Character(3.86) + Engagement(3.86) + Grammar(4.71) + Originality(3.57) = Total(16.00), Average(4.00)
+
+---
+
 ## [1.0.1] - 2025-09-08
 
 ### Fixed

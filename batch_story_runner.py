@@ -802,11 +802,12 @@ class AdvancedBatchRunner:
         models_with_scores = [r for r in successful_results if r.performance_metrics.get('individual_scores')]
         
         if models_with_scores:
-            # Get all score types from all models
+            # Get all score types from all models (exclude aggregate keys like total/average)
+            aggregate_keys = {"total", "average", "avg", "overall", "sum"}
             all_score_types = set()
             for result in models_with_scores:
                 scores = result.performance_metrics.get('individual_scores', {})
-                all_score_types.update(scores.keys())
+                all_score_types.update(k for k in scores.keys() if k.lower() not in aggregate_keys)
             
             score_types = sorted(all_score_types)
             
@@ -814,7 +815,7 @@ class AdvancedBatchRunner:
             header = f"{'Model':<35}"
             for score_type in score_types:
                 header += f" {score_type.capitalize():>10}"
-            if any(r.average_score for r in models_with_scores):
+            if score_types:
                 header += f" {'Total':>10} {'Average':>10}"
             print(header)
             print("-" * len(header))
@@ -824,16 +825,21 @@ class AdvancedBatchRunner:
                 scores = result.performance_metrics.get('individual_scores', {})
                 row = f"{result.model:<35}"
                 
+                # Print base metric columns in the determined order
+                base_values = []
                 for score_type in score_types:
-                    score = scores.get(score_type, 0.0)
-                    row += f" {score:>10.2f}"
+                    val = scores.get(score_type, 0.0)
+                    try:
+                        val = float(val)
+                    except (ValueError, TypeError):
+                        val = 0.0
+                    base_values.append(val)
+                    row += f" {val:>10.2f}"
                 
-                if result.average_score:
-                    total = sum(scores.values()) if scores else 0.0
-                    row += f" {total:>10.2f} {result.average_score:>10.2f}"
-                elif scores:  # Calculate total from individual scores
-                    total = sum(scores.values())
-                    average = total / len(scores) if scores else 0.0
+                # Compute total and average from base metrics only
+                if score_types:
+                    total = sum(base_values)
+                    average = total / len(score_types) if score_types else 0.0
                     row += f" {total:>10.2f} {average:>10.2f}"
                 
                 print(row)
