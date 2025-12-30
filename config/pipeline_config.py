@@ -34,12 +34,12 @@ class GenerationConfig:
     Example:
         >>> config = GenerationConfig(
         ...     temperature=0.8,
-        ...     max_tokens=2000,
+        ...     max_tokens=6000,
         ...     system_prompt="You are a creative storyteller..."
         ... )
     """
     temperature: float = 0.75
-    max_tokens: int = 2000
+    max_tokens: int = 6000
     top_p: float = 1.0
     top_k: int = 0
     repeat_penalty: float = 1.0

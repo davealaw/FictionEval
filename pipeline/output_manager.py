@@ -390,11 +390,13 @@ class OutputManager:
         all_quality_flags = []
         
         for story in stories:
+            story_stats = story.get('stats', {})
             # Count successful operations
             if story.get('story'):
                 stats["successful_generations"] += 1
             
-            if story.get('scores'):
+            evaluation_error = story_stats.get('evaluation_error')
+            if story.get('scores') and not evaluation_error:
                 stats["successful_evaluations"] += 1
                 
                 # Collect scores
@@ -431,7 +433,6 @@ class OutputManager:
                 stats["time_periods"].add(story['time_period'])
             
             # Collect generation statistics
-            story_stats = story.get('stats', {})
             if story_stats.get('generation_time'):
                 generation_times.append(story_stats['generation_time'])
             if story_stats.get('tokens_per_second'):

@@ -12,6 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] - 2025-12-29
+
+### Changed
+- **Default generation max_tokens** increased to 6000 to reduce truncation with longer/thinker models
+- **Evaluation progress label** now shows "Last Score" to avoid implying a running average
+- **Batch runner progress parser** now accepts the "Last Score" label
+
+### Fixed
+- **Generation progress counters** now reflect actual success/failure counts
+- **Evaluation success metrics** now exclude skipped evaluations and record skip errors for reporting
+
+---
+
 ## [1.1.0] - 2025-12-29
 
 ### Added

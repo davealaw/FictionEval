@@ -412,6 +412,12 @@ Story to evaluate:
         
         if not story_text or story_text == "[GENERATION FAILED]":
             logger.warning(f"⚠️  Skipping evaluation of story {story_id}: no valid story content")
+            skip_stats = (story_data.get('stats') or {}).copy()
+            skip_stats.update({
+                'evaluation_error': 'no valid story content',
+                'failed': True,
+                'skip_reason': 'no_valid_story'
+            })
             # Return story with default scores for failed generation
             return EvaluatedStory(
                 id=story_data.get('id', 0),
@@ -421,7 +427,7 @@ Story to evaluate:
                 theme=story_data.get('theme'),
                 time_period=story_data.get('time_period'),
                 generation_params=story_data.get('generation_params'),
-                stats=story_data.get('stats'),
+                stats=skip_stats,
                 timestamp=story_data.get('timestamp'),
                 scores={criterion: 0.0 for criterion in adjusted_config.criteria},
                 evaluator_model=evaluator_model,
@@ -732,7 +738,8 @@ Story to evaluate:
                 total_evaluation_time += evaluation_duration
                 
                 # Collect scores for analysis
-                if evaluated_story.scores and not evaluated_story.scores.get('parsing_error'):
+                evaluation_error = evaluated_story.stats.get('evaluation_error') if evaluated_story.stats else None
+                if evaluated_story.scores and not evaluated_story.scores.get('parsing_error') and not evaluation_error:
                     successful_evaluations += 1
                     
                     for criterion in config.criteria:

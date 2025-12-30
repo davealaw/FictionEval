@@ -533,10 +533,10 @@ class AdvancedBatchRunner:
                     
                     elif "Evaluating stories:" in line and "%" in line:
                         evaluation_progress = line_clean
-                        # Extract from: "Evaluating stories: 100%|██████| 7/7 [00:27<00:00, 3.90s/story, Avg Score=5.0]"
+                        # Extract from: "Evaluating stories: 100%|██████| 7/7 [00:27<00:00, 3.90s/story, Last Score=5.0]"
                         try:
                             import re
-                            match = re.search(r'Avg Score=([\d.]+)', line)
+                            match = re.search(r'(?:Avg|Last) Score=([\d.]+)', line)
                             if match:
                                 average_score = float(match.group(1))
                             

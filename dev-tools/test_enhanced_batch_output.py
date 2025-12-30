@@ -80,7 +80,7 @@ def test_progress_parsing():
     
     # Sample progress bar outputs
     generation_progress = "Generating stories: 100%|██████████| 2/2 [01:20<00:00, 40.25s/story, Success=2, Failed=0]"
-    evaluation_progress = "Evaluating stories: 100%|██████████| 2/2 [05:47<00:00, 173.59s/story, Avg Score=4.2]"
+    evaluation_progress = "Evaluating stories: 100%|██████████| 2/2 [05:47<00:00, 173.59s/story, Last Score=4.2]"
     
     # Test generation parsing
     gen_match = re.search(r'([\d.]+)s/story', generation_progress)
@@ -91,7 +91,7 @@ def test_progress_parsing():
         print("❌ Could not parse generation time per story")
     
     # Test evaluation parsing
-    eval_match = re.search(r'Avg Score=([\d.]+)', evaluation_progress)
+    eval_match = re.search(r'(?:Avg|Last) Score=([\d.]+)', evaluation_progress)
     if eval_match:
         avg_score = float(eval_match.group(1))
         print(f"✅ Average evaluation score: {avg_score}")

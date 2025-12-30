@@ -314,6 +314,8 @@ class StoryPipeline:
             
             try:
                 generated_stories = []
+                successful_generations = 0
+                failed_generations = 0
                 
                 for i, prompt in enumerate(prompts):
                     try:
@@ -324,10 +326,7 @@ class StoryPipeline:
                             story_id=i + 1
                         )
                         generated_stories.append(story)
-                        
-                        if progress_bar:
-                            progress_bar.set_postfix({"Success": len(generated_stories), "Failed": i + 1 - len(generated_stories)})
-                            progress_bar.update(1)
+                        successful_generations += 1
                         
                     except (StoryGenerationError, ModelManagerError) as e:
                         self.logger.error(f"Failed to generate story {i + 1}: {e}")
@@ -345,9 +344,11 @@ class StoryPipeline:
                             timestamp=datetime.now().isoformat()
                         )
                         generated_stories.append(failed_story)
-                        
-                        if progress_bar:
-                            progress_bar.update(1)
+                        failed_generations += 1
+
+                    if progress_bar:
+                        progress_bar.set_postfix({"Success": successful_generations, "Failed": failed_generations})
+                        progress_bar.update(1)
             finally:
                 if progress_bar:
                     progress_bar.close()
@@ -415,7 +416,7 @@ class StoryPipeline:
                         if progress_bar:
                             scores = evaluated_story.scores or {}
                             total_score = scores.get('total_score', 0)
-                            progress_bar.set_postfix({"Avg Score": f"{total_score:.1f}"})
+                            progress_bar.set_postfix({"Last Score": f"{total_score:.1f}"})
                             progress_bar.update(1)
                         
                     except (StoryEvaluationError, ModelManagerError) as e:
@@ -950,8 +951,8 @@ OUTPUT FILES:
     gen_group = parser.add_argument_group('Generation Parameters')
     gen_group.add_argument('--temperature', type=float, default=0.75,
                           help='Generation temperature (default: 0.75)')
-    gen_group.add_argument('--max-tokens', type=int, default=2000,
-                          help='Maximum tokens for generation (default: 2000)')
+    gen_group.add_argument('--max-tokens', type=int, default=6000,
+                          help='Maximum tokens for generation (default: 6000)')
     gen_group.add_argument('--top-p', type=float, default=1.0,
                           help='Top-p sampling parameter (default: 1.0)')
     gen_group.add_argument('--top-k', type=int, default=0,
@@ -1091,7 +1092,7 @@ def main():
         generation_overrides = {}
         if args.temperature != 0.75:  # Only override if different from default
             generation_overrides['temperature'] = args.temperature
-        if args.max_tokens != 2000:
+        if args.max_tokens != 6000:
             generation_overrides['max_tokens'] = args.max_tokens
         if args.top_p != 1.0:
             generation_overrides['top_p'] = args.top_p

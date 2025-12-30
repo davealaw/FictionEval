@@ -424,7 +424,7 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         mock_process = Mock()
         mock_process.stdout = [
             "Generating stories: 100%|█████| 5/5 [01:23<00:00, 16.6s/story, Success=5, Failed=0]\n",
-            "Evaluating stories: 100%|█████| 5/5 [00:15<00:00, 3.0s/story, Avg Score=4.2]\n",
+            "Evaluating stories: 100%|█████| 5/5 [00:15<00:00, 3.0s/story, Last Score=4.2]\n",
             "Grammar:\n",
             "    Mean: 4.50 ± 0.71\n",
             "Engagement:\n",
