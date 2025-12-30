@@ -24,7 +24,7 @@ from config.pipeline_config import EvaluationConfig
 def mock_model_manager():
     """Create a mock model manager for testing."""
     manager = Mock(spec=ModelManager)
-    manager.query_model_with_validation.return_value = (
+    manager.query_for_evaluation.return_value = (
         '{"grammar": 4, "engagement": 3, "originality": 4, "character": 3, "summary": "Good story"}',
         {'stop_reason': 'stop', 'completion_tokens': 50, 'prompt_tokens': 100, 'total_tokens': 150, 'tokens_per_second': 25.0}
     )

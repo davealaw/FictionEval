@@ -111,7 +111,7 @@ class TestStoryGenerator:
     def mock_model_manager(self):
         """Create a mock ModelManager for testing."""
         mock_manager = Mock(spec=ModelManager)
-        mock_manager.query_model_with_validation.return_value = (
+        mock_manager.query_for_generation.return_value = (
             "This is a generated story with proper length and structure. It has multiple sentences. The story continues with more content to meet validation requirements.",
             {"completion_tokens": 50, "prompt_tokens": 20, "total_tokens": 70}
         )
@@ -212,13 +212,13 @@ class TestStoryGenerator:
         assert result.timestamp is not None
         
         # Verify model manager was called correctly
-        mock_model_manager.query_model_with_validation.assert_called_once()
+        mock_model_manager.query_for_generation.assert_called_once()
     
     def test_generate_single_story_validation_failure(self, story_generator, mock_model_manager,
                                                     sample_config, sample_prompt):
         """Test single story generation with validation failure."""
         # Mock a response that will fail validation
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_generation.return_value = (
             "Short", {"completion_tokens": 1}
         )
         
@@ -230,7 +230,7 @@ class TestStoryGenerator:
     def test_generate_single_story_model_error(self, story_generator, mock_model_manager,
                                              sample_config, sample_prompt):
         """Test single story generation with model error."""
-        mock_model_manager.query_model_with_validation.side_effect = ModelManagerError("Model failed")
+        mock_model_manager.query_for_generation.side_effect = ModelManagerError("Model failed")
         
         with pytest.raises(ModelManagerError):
             story_generator.generate_single_story(
@@ -255,7 +255,10 @@ class TestStoryGenerator:
         assert results[2].id == 3
         
         # Verify model was loaded
-        mock_model_manager.load_model_if_needed.assert_called_once_with("test-model")
+        mock_model_manager.load_model_if_needed.assert_called_once_with(
+            "test-model",
+            backend="generator",
+        )
     
     def test_generate_stories_empty_prompts(self, story_generator, sample_config):
         """Test batch generation with empty prompts list."""
@@ -293,7 +296,7 @@ class TestStoryGenerator:
                 {"completion_tokens": 50}
             )
         
-        mock_model_manager.query_model_with_validation.side_effect = mock_query
+        mock_model_manager.query_for_generation.side_effect = mock_query
         
         results = story_generator.generate_stories(prompts, sample_config, "test-model")
         
@@ -534,7 +537,7 @@ class TestStoryGeneratorExceptionHandling:
                                                                  sample_config, sample_prompt):
         """Test single story generation with unexpected exception and debug logging."""
         # Mock an unexpected exception
-        mock_model_manager.query_model_with_validation.side_effect = RuntimeError("Unexpected error")
+        mock_model_manager.query_for_generation.side_effect = RuntimeError("Unexpected error")
         
         # Need to patch the specific logger from the story_generator module
         with patch('pipeline.story_generator.logger') as mock_logger:
@@ -683,7 +686,7 @@ class TestStoryGeneratorFinalCoverage:
         config = GenerationConfig()
         
         # Mock all calls to fail
-        mock_manager.query_model_with_validation.side_effect = ModelManagerError("All fail")
+        mock_manager.query_for_generation.side_effect = ModelManagerError("All fail")
         
         results = story_generator.generate_stories(prompts, config, "test-model")
         

@@ -65,7 +65,7 @@ class TestQualityControlPerformanceBenchmarks:
     def mock_model_manager_fast(self):
         """Create a fast mock ModelManager for performance testing."""
         manager = Mock()
-        manager.query_model_with_validation.return_value = (
+        manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
             {'stop_reason': 'stop', 'completion_tokens': 40, 'tokens_per_second': 50.0}
         )
@@ -85,7 +85,7 @@ class TestQualityControlPerformanceBenchmarks:
                 return ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
                        {'stop_reason': 'stop', 'completion_tokens': 40})
         
-        manager.query_model_with_validation.side_effect = side_effect
+        manager.query_for_evaluation.side_effect = side_effect
         return manager
     
     def test_baseline_evaluation_performance(self, mock_model_manager_fast):
@@ -437,7 +437,7 @@ class TestQualityControlPerformanceBenchmarks:
         ]
         
         mock_manager = Mock()
-        mock_manager.query_model_with_validation.return_value = (
+        mock_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
             {'stop_reason': 'stop', 'completion_tokens': 40}
         )
@@ -468,7 +468,7 @@ class TestQualityControlPerformanceBenchmarks:
             
             # Reset mock for next test
             mock_manager.reset_mock()
-            mock_manager.query_model_with_validation.return_value = (
+            mock_manager.query_for_evaluation.return_value = (
                 '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
                 {'stop_reason': 'stop', 'completion_tokens': 40}
             )

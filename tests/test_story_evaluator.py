@@ -29,7 +29,7 @@ from pipeline.model_manager import ModelManagerError
 def mock_model_manager():
     """Create a mock model manager for testing."""
     mock_manager = Mock()
-    mock_manager.query_model_with_validation.return_value = (
+    mock_manager.query_for_evaluation.return_value = (
         '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
         {"completion_tokens": 50}
     )
@@ -239,8 +239,8 @@ class TestSingleStoryEvaluation:
         assert result.evaluation_timestamp is not None
         
         # Verify model manager was called correctly
-        mock_model_manager.query_model_with_validation.assert_called_once()
-        call_args = mock_model_manager.query_model_with_validation.call_args
+        mock_model_manager.query_for_evaluation.assert_called_once()
+        call_args = mock_model_manager.query_for_evaluation.call_args
         assert "evaluator-model" in call_args[1]["model_key"]
     
     def test_evaluate_failed_generation_story(self, evaluator, sample_config):
@@ -259,7 +259,7 @@ class TestSingleStoryEvaluation:
     
     def test_evaluate_single_story_model_error(self, evaluator, mock_model_manager, sample_config, sample_story_data):
         """Test handling of model manager errors during evaluation."""
-        mock_model_manager.query_model_with_validation.side_effect = ModelManagerError("Model failed")
+        mock_model_manager.query_for_evaluation.side_effect = ModelManagerError("Model failed")
         
         with pytest.raises(ModelManagerError):
             evaluator.evaluate_single_story(sample_story_data, sample_config, "evaluator-model")
@@ -267,7 +267,7 @@ class TestSingleStoryEvaluation:
     def test_evaluate_single_story_parsing_error(self, evaluator, mock_model_manager, sample_config, sample_story_data):
         """Test handling of evaluation parsing errors."""
         # Return invalid JSON that can't be parsed
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             "This is not valid JSON at all",
             {"completion_tokens": 20}
         )
@@ -298,7 +298,10 @@ class TestBatchEvaluation:
         assert results[1].id == 2
         
         # Verify model loading was called
-        mock_model_manager.load_model_if_needed.assert_called_with("evaluator-model")
+        mock_model_manager.load_model_if_needed.assert_called_with(
+            "evaluator-model",
+            backend="evaluator",
+        )
     
     def test_evaluate_stories_empty_list(self, evaluator, sample_config):
         """Test batch evaluation with empty story list."""
@@ -335,7 +338,7 @@ class TestBatchEvaluation:
             return ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}', 
                    {"completion_tokens": 50})
         
-        mock_model_manager.query_model_with_validation.side_effect = side_effect
+        mock_model_manager.query_for_evaluation.side_effect = side_effect
         
         results = evaluator.evaluate_stories(stories, sample_config, "evaluator-model")
         
@@ -354,7 +357,7 @@ class TestConfigurationCustomization:
             system_prompt="Custom evaluation prompt"
         )
         
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"plot": 5, "dialogue": 4, "setting": 3, "theme": 4, "summary": "Custom evaluation"}',
             {"completion_tokens": 60}
         )
@@ -379,7 +382,7 @@ class TestConfigurationCustomization:
         """Test evaluation with minimal criteria."""
         minimal_config = EvaluationConfig(criteria=["overall"])
         
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"overall": 4, "summary": "Single criterion evaluation"}',
             {"completion_tokens": 30}
         )

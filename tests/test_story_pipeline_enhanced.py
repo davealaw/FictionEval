@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from story_pipeline_enhanced import MultiModelPipeline, MultiModelResults, read_models_from_file, create_enhanced_argument_parser
 from story_pipeline import StoryPipeline, PipelineResults
 from config.pipeline_config import PipelineConfig, GenerationConfig, EvaluationConfig
+from pipeline.model_entry import ModelEntry
 
 
 class TestMultiModelPipeline(unittest.TestCase):
@@ -58,11 +59,16 @@ class TestMultiModelPipeline(unittest.TestCase):
         )
         
         # Test models
-        self.test_models = ["model-a", "model-b", "model-c"]
+        self.test_models = [
+            ModelEntry(model_key="model-a", backend="lmstudio"),
+            ModelEntry(model_key="model-b", backend="lmstudio"),
+            ModelEntry(model_key="model-c", backend="lmstudio"),
+        ]
+        self.model_labels = [str(entry) for entry in self.test_models]
         
         # Mock pipeline results
         self.mock_results = {
-            "model-a": PipelineResults(
+            self.model_labels[0]: PipelineResults(
                 total_stories=2,
                 successful_generations=2,
                 successful_evaluations=2,
@@ -74,7 +80,7 @@ class TestMultiModelPipeline(unittest.TestCase):
                 phase_timings={"generation": 3.0, "evaluation": 2.0},
                 error_details=[]
             ),
-            "model-b": PipelineResults(
+            self.model_labels[1]: PipelineResults(
                 total_stories=2,
                 successful_generations=2,
                 successful_evaluations=2,
@@ -86,7 +92,7 @@ class TestMultiModelPipeline(unittest.TestCase):
                 phase_timings={"generation": 2.5, "evaluation": 2.0},
                 error_details=[]
             ),
-            "model-c": None  # Failed model
+            self.model_labels[2]: None  # Failed model
         }
     
     def tearDown(self):
@@ -106,21 +112,24 @@ class TestMultiModelPipeline(unittest.TestCase):
         """Test model-specific configuration creation"""
         pipeline = MultiModelPipeline(self.base_config, self.test_models)
         
-        model_config = pipeline._create_model_config("test-model-xyz")
+        entry = ModelEntry(model_key="test-model-xyz", backend="lmstudio")
+        model_config = pipeline._create_model_config(entry)
         
         self.assertEqual(model_config.generator_model, "test-model-xyz")
+        self.assertEqual(model_config.generator_backend, "lmstudio")
         self.assertEqual(model_config.evaluator_model, "test-evaluator")
-        self.assertIn("model_test-model-xyz", model_config.output_dir)
+        self.assertIn("model_lmstudio_test-model-xyz", model_config.output_dir)
         self.assertEqual(model_config.prompts_file, self.prompts_file)
     
     def test_create_model_config_with_special_chars(self):
         """Test model config creation with special characters in model name"""
         pipeline = MultiModelPipeline(self.base_config, self.test_models)
         
-        model_config = pipeline._create_model_config("model/with:special-chars")
+        entry = ModelEntry(model_key="model/with:special-chars", backend="lmstudio")
+        model_config = pipeline._create_model_config(entry)
         
         # Should sanitize special characters in the model part of path
-        self.assertIn("model_with_special-chars", model_config.output_dir)
+        self.assertIn("model_lmstudio_model_with_special-chars", model_config.output_dir)
         # Check that special chars are sanitized in the model name part (not the full path which can have /)
         model_dir_name = model_config.output_dir.split('/')[-1]
         self.assertNotIn(":", model_dir_name)
@@ -131,15 +140,15 @@ class TestMultiModelPipeline(unittest.TestCase):
         """Test successful single model execution"""
         # Setup mock
         mock_pipeline = Mock()
-        mock_pipeline.run_pipeline.return_value = self.mock_results["model-a"]
+        mock_pipeline.run_pipeline.return_value = self.mock_results[self.model_labels[0]]
         mock_story_pipeline_class.return_value = mock_pipeline
         
         pipeline = MultiModelPipeline(self.base_config, self.test_models)
         
-        model_name, result, error = pipeline._run_single_model("model-a", 0)
+        model_name, result, error = pipeline._run_single_model(self.test_models[0], 0)
         
-        self.assertEqual(model_name, "model-a")
-        self.assertEqual(result, self.mock_results["model-a"])
+        self.assertEqual(model_name, self.model_labels[0])
+        self.assertEqual(result, self.mock_results[self.model_labels[0]])
         self.assertIsNone(error)
         
         # Verify StoryPipeline was created and run
@@ -157,9 +166,9 @@ class TestMultiModelPipeline(unittest.TestCase):
         
         pipeline = MultiModelPipeline(self.base_config, self.test_models)
         
-        model_name, result, error = pipeline._run_single_model("model-c", 2)
+        model_name, result, error = pipeline._run_single_model(self.test_models[2], 2)
         
-        self.assertEqual(model_name, "model-c")
+        self.assertEqual(model_name, self.model_labels[2])
         self.assertIsNone(result)
         self.assertEqual(error, test_exception)
     
@@ -169,9 +178,9 @@ class TestMultiModelPipeline(unittest.TestCase):
         
         # Mock results excluding the failed model
         model_results = {
-            "model-a": self.mock_results["model-a"],
-            "model-b": self.mock_results["model-b"],
-            "model-c": None  # Failed model
+            self.model_labels[0]: self.mock_results[self.model_labels[0]],
+            self.model_labels[1]: self.mock_results[self.model_labels[1]],
+            self.model_labels[2]: None,  # Failed model
         }
         
         combined = pipeline._combine_results(model_results, 15.0)
@@ -194,9 +203,10 @@ class TestMultiModelPipeline(unittest.TestCase):
     
     def test_combine_results_all_failed(self):
         """Test result combination when all models fail"""
-        pipeline = MultiModelPipeline(self.base_config, ["failed-model"])
+        entry = ModelEntry(model_key="failed-model", backend="lmstudio")
+        pipeline = MultiModelPipeline(self.base_config, [entry])
         
-        model_results = {"failed-model": None}
+        model_results = {str(entry): None}
         combined = pipeline._combine_results(model_results, 5.0)
         
         self.assertEqual(combined.successful_models, 0)
@@ -210,7 +220,7 @@ class TestMultiModelPipeline(unittest.TestCase):
         mock_pipelines = []
         for model in self.test_models[:2]:  # Only successful models
             mock_pipeline = Mock()
-            mock_pipeline.run_pipeline.return_value = self.mock_results[model]
+            mock_pipeline.run_pipeline.return_value = self.mock_results[str(model)]
             mock_pipelines.append(mock_pipeline)
         
         mock_story_pipeline_class.side_effect = mock_pipelines
@@ -233,14 +243,20 @@ class TestMultiModelPipeline(unittest.TestCase):
         """Test pipeline run with some failures, continuing on error"""
         # Setup mocks - one success, one failure
         mock_success = Mock()
-        mock_success.run_pipeline.return_value = self.mock_results["model-a"]
+        mock_success.run_pipeline.return_value = self.mock_results[self.model_labels[0]]
         
         mock_failure = Mock()
         mock_failure.run_pipeline.side_effect = Exception("Model failed")
         
         mock_story_pipeline_class.side_effect = [mock_success, mock_failure]
         
-        pipeline = MultiModelPipeline(self.base_config, ["model-a", "model-fail"])
+        pipeline = MultiModelPipeline(
+            self.base_config,
+            [
+                self.test_models[0],
+                ModelEntry(model_key="model-fail", backend="lmstudio"),
+            ],
+        )
         
         with patch.object(pipeline, '_save_combined_summary'):
             results = pipeline.run_pipeline(continue_on_error=True)
@@ -257,7 +273,13 @@ class TestMultiModelPipeline(unittest.TestCase):
         
         mock_story_pipeline_class.return_value = mock_failure
         
-        pipeline = MultiModelPipeline(self.base_config, ["model-fail", "model-never-reached"])
+        pipeline = MultiModelPipeline(
+            self.base_config,
+            [
+                ModelEntry(model_key="model-fail", backend="lmstudio"),
+                ModelEntry(model_key="model-never-reached", backend="lmstudio"),
+            ],
+        )
         
         with patch.object(pipeline, '_save_combined_summary'):
             results = pipeline.run_pipeline(continue_on_error=False)
@@ -278,9 +300,9 @@ class TestMultiModelPipeline(unittest.TestCase):
         
         # Create mock results
         model_results = {
-            "model-a": self.mock_results["model-a"],
-            "model-b": self.mock_results["model-b"],
-            "model-c": None
+            self.model_labels[0]: self.mock_results[self.model_labels[0]],
+            self.model_labels[1]: self.mock_results[self.model_labels[1]],
+            self.model_labels[2]: None
         }
         combined = pipeline._combine_results(model_results, 10.0)
         
@@ -298,16 +320,16 @@ class TestMultiModelPipeline(unittest.TestCase):
             data = json.load(f)
         
         self.assertEqual(data['pipeline_type'], 'multi_model')
-        self.assertEqual(data['models'], self.test_models)
+        self.assertEqual(data['models'], self.model_labels)
         self.assertIn('timestamp', data)
         self.assertIn('results', data)
         self.assertIn('individual_results', data)
         
         # Check individual results structure
         individual = data['individual_results']
-        self.assertTrue(individual['model-a']['success'])
-        self.assertTrue(individual['model-b']['success'])
-        self.assertFalse(individual['model-c']['success'])
+        self.assertTrue(individual[self.model_labels[0]]['success'])
+        self.assertTrue(individual[self.model_labels[1]]['success'])
+        self.assertFalse(individual[self.model_labels[2]]['success'])
 
 
 class TestUtilityFunctions(unittest.TestCase):
@@ -338,10 +360,11 @@ model-4
         with open(models_file, 'w') as f:
             f.write(content)
         
-        models = read_models_from_file(models_file)
+        models = read_models_from_file(models_file, default_backend="lmstudio")
         
         expected = ["model-1", "model-2", "model-3", "model-4"]
-        self.assertEqual(models, expected)
+        self.assertEqual([m.model_key for m in models], expected)
+        self.assertTrue(all(m.backend == "lmstudio" for m in models))
     
     def test_read_models_from_empty_file(self):
         """Test reading from empty file"""
@@ -350,8 +373,8 @@ model-4
         with open(models_file, 'w') as f:
             f.write("# Only comments\n\n   \n")
         
-        models = read_models_from_file(models_file)
-        self.assertEqual(models, [])
+        with self.assertRaises(ValueError):
+            read_models_from_file(models_file, default_backend="lmstudio")
 
 
 class TestEnhancedArgumentParser(unittest.TestCase):

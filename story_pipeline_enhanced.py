@@ -29,7 +29,7 @@ from datetime import datetime
 import tqdm
 
 from config.pipeline_config import PipelineConfig, GenerationConfig, EvaluationConfig, load_default_config, merge_configs
-from pipeline.model_manager import ModelManager, ModelManagerError, LMStudioConnectionError
+from pipeline.model_entry import ModelEntry, load_model_entries, validate_cloud_credentials
 from pipeline.story_generator import StoryGenerator, StoryPrompt, GeneratedStory, StoryGenerationError
 from pipeline.story_evaluator import StoryEvaluator, EvaluatedStory, StoryEvaluationError
 from pipeline.output_manager import OutputManager
@@ -59,7 +59,7 @@ class MultiModelPipeline:
     benefits through careful resource management.
     """
     
-    def __init__(self, base_config: PipelineConfig, models: List[str]):
+    def __init__(self, base_config: PipelineConfig, models: List[ModelEntry]):
         """
         Initialize multi-model pipeline.
         
@@ -72,7 +72,7 @@ class MultiModelPipeline:
         self.logger = self._setup_logging()
         
         self.logger.info(f"🔄 MultiModelPipeline initialized with {len(models)} models")
-        self.logger.debug(f"Models: {', '.join(models)}")
+        self.logger.debug(f"Models: {', '.join(str(m) for m in models)}")
     
     def _setup_logging(self) -> logging.Logger:
         """Setup logging for multi-model pipeline."""
@@ -96,49 +96,60 @@ class MultiModelPipeline:
         
         return logger
     
-    def _create_model_config(self, generator_model: str) -> PipelineConfig:
+    def _create_model_config(self, entry: ModelEntry) -> PipelineConfig:
         """Create configuration for a specific model."""
         config_dict = self.base_config.to_dict()
-        config_dict['generator_model'] = generator_model
-        
+        config_dict['generator_model'] = entry.model_key
+        config_dict['generator_backend'] = entry.backend
+
         # Create unique output directory for each model
-        model_safe_name = generator_model.replace('/', '_').replace(':', '_')
+        model_safe_name = f"{entry.backend}_{entry.model_key}".replace('/', '_').replace(':', '_')
         config_dict['output_dir'] = f"{self.base_config.output_dir}/model_{model_safe_name}"
-        
+
         return PipelineConfig.from_dict(config_dict)
     
-    def _run_single_model(self, generator_model: str, model_index: int) -> Tuple[str, Optional[PipelineResults], Optional[Exception]]:
+    def _run_single_model(
+        self,
+        entry: ModelEntry,
+        model_index: int,
+    ) -> Tuple[str, Optional[PipelineResults], Optional[Exception]]:
         """
         Run pipeline for a single model with error isolation.
         
         Args:
-            generator_model: Model identifier
+            entry: Model entry with backend and model key
             model_index: Index for progress tracking
             
         Returns:
             Tuple of (model_name, results_or_none, error_or_none)
         """
-        self.logger.info(f"🎯 [{model_index + 1}/{len(self.models)}] Starting model: {generator_model}")
+        self.logger.info(
+            f"🎯 [{model_index + 1}/{len(self.models)}] Starting model: {entry}"
+        )
         
         try:
             # Create model-specific configuration
-            model_config = self._create_model_config(generator_model)
+            model_config = self._create_model_config(entry)
             
             # Create and run pipeline for this model
             pipeline = StoryPipeline(model_config)
             results = pipeline.run_pipeline()
             
-            self.logger.info(f"✅ [{model_index + 1}/{len(self.models)}] Completed model: {generator_model}")
+            self.logger.info(
+                f"✅ [{model_index + 1}/{len(self.models)}] Completed model: {entry}"
+            )
             self.logger.info(f"   Generated: {results.successful_generations}/{results.total_stories}")
             self.logger.info(f"   Evaluated: {results.successful_evaluations}/{results.total_stories}")
             self.logger.info(f"   Time: {results.execution_time:.1f}s")
             
-            return generator_model, results, None
+            return str(entry), results, None
             
         except Exception as e:
-            self.logger.error(f"❌ [{model_index + 1}/{len(self.models)}] Failed model: {generator_model}")
+            self.logger.error(
+                f"❌ [{model_index + 1}/{len(self.models)}] Failed model: {entry}"
+            )
             self.logger.error(f"   Error: {e}")
-            return generator_model, None, e
+            return str(entry), None, e
     
     def _combine_results(self, model_results: Dict[str, PipelineResults], execution_time: float) -> MultiModelResults:
         """Combine results from multiple models into summary."""
@@ -209,8 +220,8 @@ class MultiModelPipeline:
             progress_bar = None
         
         try:
-            for i, model in enumerate(self.models):
-                model_name, result, error = self._run_single_model(model, i)
+            for i, entry in enumerate(self.models):
+                model_name, result, error = self._run_single_model(entry, i)
                 
                 if result is not None:
                     model_results[model_name] = result
@@ -255,7 +266,7 @@ class MultiModelPipeline:
         summary_data = {
             'pipeline_type': 'multi_model',
             'timestamp': datetime.now().isoformat(),
-            'models': self.models,
+            'models': [str(entry) for entry in self.models],
             'results': results.summary_statistics,
             'individual_results': {
                 model: {
@@ -279,15 +290,9 @@ class MultiModelPipeline:
         self.logger.info(f"💾 Combined summary saved to: {summary_file}")
 
 
-def read_models_from_file(models_file: str) -> List[str]:
-    """Read model list from file, filtering comments and empty lines."""
-    models = []
-    with open(models_file, 'r') as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith('#'):
-                models.append(line)
-    return models
+def read_models_from_file(models_file: str, default_backend: str) -> List[ModelEntry]:
+    """Read model list from file with backend-aware parsing."""
+    return load_model_entries(Path(models_file), default_backend=default_backend)
 
 
 def create_enhanced_argument_parser() -> argparse.ArgumentParser:
@@ -344,6 +349,26 @@ def main():
             cli_overrides['auto_load_models'] = False
         if args.cleanup_models:
             cli_overrides['cleanup_models'] = True
+
+        # Backend configuration
+        if args.generator_backend is not None:
+            cli_overrides['generator_backend'] = args.generator_backend
+        if args.generator_api_url is not None:
+            cli_overrides['generator_api_url'] = args.generator_api_url
+        if args.generator_api_key is not None:
+            cli_overrides['generator_api_key'] = args.generator_api_key
+        if args.evaluator_backend is not None:
+            cli_overrides['evaluator_backend'] = args.evaluator_backend
+        if args.evaluator_api_url is not None:
+            cli_overrides['evaluator_api_url'] = args.evaluator_api_url
+        if args.evaluator_api_key is not None:
+            cli_overrides['evaluator_api_key'] = args.evaluator_api_key
+        if args.cloud_timeout is not None:
+            cli_overrides['cloud_timeout'] = args.cloud_timeout
+        if args.cloud_max_retries is not None:
+            cli_overrides['cloud_max_retries'] = args.cloud_max_retries
+        if args.cloud_retry_delay is not None:
+            cli_overrides['cloud_retry_delay'] = args.cloud_retry_delay
         
         # Logging and debugging
         if args.verbose:
@@ -358,26 +383,42 @@ def main():
             config = merge_configs(config, cli_overrides)
         
         # Determine execution mode
-        models = []
-        
+        models: List[ModelEntry] = []
+        default_backend = config.generator_backend or "lmstudio"
+
         if args.models_file:
             # Multi-model from file
-            models = read_models_from_file(args.models_file)
+            models = read_models_from_file(args.models_file, default_backend)
             print(f"📁 Loaded {len(models)} models from {args.models_file}")
         elif args.generator_models:
             # Multi-model from comma-separated list
-            models = [m.strip() for m in args.generator_models.split(',')]
+            raw_models = [m.strip() for m in args.generator_models.split(',') if m.strip()]
+            models = [
+                ModelEntry.parse(model, default_backend=default_backend)
+                for model in raw_models
+            ]
             print(f"📝 Using {len(models)} models from command line")
         elif args.generator_model:
             # Single model (original behavior)
-            models = [args.generator_model]
+            models = [ModelEntry.parse(args.generator_model, default_backend=default_backend)]
         else:
             # Try to use default from config
             if config.generator_model:
-                models = [config.generator_model]
+                models = [ModelEntry(model_key=config.generator_model, backend=default_backend)]
             else:
                 print("Error: Must specify --generator-model, --generator-models, or --models-file")
                 sys.exit(1)
+
+        # Validate cloud credentials if any generator model uses cloud backend
+        valid, errors = validate_cloud_credentials(
+            models,
+            config.generator_api_url,
+            config.generator_api_key,
+        )
+        if not valid:
+            for error in errors:
+                print(f"Error: {error}")
+            sys.exit(1)
         
         # Validate required parameters
         if not config.evaluator_model:
@@ -390,7 +431,9 @@ def main():
         # Execute pipeline
         if len(models) == 1:
             # Single model execution (original behavior)
-            config.generator_model = models[0]
+            entry = models[0]
+            config.generator_model = entry.model_key
+            config.generator_backend = entry.backend
             pipeline = StoryPipeline(config)
             results = pipeline.run_pipeline()
             

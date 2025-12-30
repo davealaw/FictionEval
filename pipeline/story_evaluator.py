@@ -443,9 +443,10 @@ Story to evaluate:
             
             # Get evaluation from model
             logger.debug(f"Sending evaluation request to model '{evaluator_model}'...")
-            response, stats = self.model_manager.query_model_with_validation(
+            response, stats = self.model_manager.query_for_evaluation(
                 prompt=evaluation_prompt,
                 model_key=evaluator_model,
+                config=adjusted_config,
                 current=story_id
             )
             
@@ -698,7 +699,7 @@ Story to evaluate:
         # Ensure the evaluator model is loaded
         try:
             logger.info(f"🔄 Preparing model '{evaluator_model}' for batch evaluation...")
-            self.model_manager.load_model_if_needed(evaluator_model)
+            self.model_manager.load_model_if_needed(evaluator_model, backend="evaluator")
         except Exception as e:
             logger.error(f"💥 Failed to load evaluator model '{evaluator_model}': {e}")
             raise StoryEvaluationError(f"Failed to load evaluator model '{evaluator_model}': {e}")

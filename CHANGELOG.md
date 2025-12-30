@@ -12,6 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.0] - 2025-12-29
+
+### Added
+- **Cloud backend support** via OpenAI/OpenRouter-compatible APIs with per-backend CLI configuration
+- **Backend-aware model entries** in `models.txt` (`cloud:`/`lmstudio:` prefixes) for batch and enhanced pipelines
+- **Cloud usage metrics** aggregated into summary outputs
+
+### Changed
+- **Model manager backend abstraction** for generator/evaluator roles while preserving defaults and behavior
+- **Batch runner cloud passthrough** for generator/evaluator credentials and retry settings
+- **Output summary support** for extra stats (including cloud usage)
+
+### Fixed
+- **Compatibility test reporting** now correctly returns pass/fail status
+
+### Documentation
+- **README updates** for cloud batch runner usage and backend-prefixed model files
+
+---
+
 ## [1.0.2] - 2025-09-18
 
 ### Fixed

@@ -113,7 +113,7 @@ def test_csv_structure_compatibility():
             present_optional = [col for col in optional_columns if col in loaded_df.columns]
             print(f"✅ Optional columns present: {present_optional}")
             
-            assert True  # Test passed
+            return True  # Test passed
             
         except Exception as e:
             print(f"❌ CSV compatibility test failed: {e}")
@@ -188,7 +188,7 @@ def test_multiple_models_compatibility():
                     score = avg_scores.loc[model, metric]
                     print(f"     {metric}: {score:.2f}")
             
-            assert True  # Test passed
+            return True  # Test passed
             
         except Exception as e:
             print(f"❌ Multi-model compatibility test failed: {e}")

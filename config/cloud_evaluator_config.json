@@ -1,0 +1,36 @@
+{
+  "generator_model": "llama-3.1-8b-instruct",
+  "generator_backend": "lmstudio",
+  "evaluator_model": "anthropic/claude-3.5-sonnet",
+  "evaluator_backend": "cloud",
+  "evaluator_api_url": "https://openrouter.ai/api/v1",
+  "evaluator_api_key": "${OPENROUTER_API_KEY}",
+  "cloud_timeout": 120,
+  "cloud_max_retries": 3,
+  "prompts_file": "data/story_prompts.jsonl",
+  "output_dir": "output",
+  "auto_load_models": true,
+  "cleanup_models": false,
+  "verbose": false,
+  "log_level": "INFO",
+  "enable_progress_bars": true,
+  "generation": {
+    "temperature": 0.75,
+    "max_tokens": 2000,
+    "top_p": 1.0,
+    "system_prompt": "You are a creative writer who crafts engaging short stories."
+  },
+  "evaluation": {
+    "temperature": 0.0,
+    "max_tokens": 1024,
+    "criteria": [
+      "grammar",
+      "engagement",
+      "originality",
+      "character",
+      "plot",
+      "dialogue"
+    ],
+    "system_prompt": "You are a professional literary critic with expertise in fiction analysis."
+  }
+}

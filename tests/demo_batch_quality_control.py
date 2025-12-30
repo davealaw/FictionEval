@@ -58,7 +58,7 @@ def create_mock_model_manager():
         call_count += 1
         return response
     
-    manager.query_model_with_validation.side_effect = mock_query
+    manager.query_for_evaluation.side_effect = mock_query
     manager.load_model_if_needed.return_value = True
     manager.get_cache_stats.return_value = {'hits': 15, 'misses': 3}
     

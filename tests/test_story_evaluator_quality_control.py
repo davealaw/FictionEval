@@ -27,7 +27,7 @@ class TestStoryEvaluatorQualityControl:
     def mock_model_manager(self):
         """Create a mock ModelManager for testing."""
         manager = Mock(spec=ModelManager)
-        manager.query_model_with_validation.return_value = (
+        manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
             {
                 'completion_tokens': 50,
@@ -117,7 +117,7 @@ class TestStoryEvaluatorQualityControl:
                                                               quality_control_config, evaluation_config, story_data):
         """Test that incomplete responses trigger retry logic."""
         # First call returns incomplete response, second call returns complete
-        mock_model_manager.query_model_with_validation.side_effect = [
+        mock_model_manager.query_for_evaluation.side_effect = [
             ('{"grammar": 4, "engagement":', {'stop_reason': 'length', 'completion_tokens': 20}),
             ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
              {'stop_reason': 'stop', 'completion_tokens': 50})
@@ -127,7 +127,7 @@ class TestStoryEvaluatorQualityControl:
         result = evaluator.evaluate_single_story(story_data, evaluation_config, "test-model")
         
         # Should have made 2 calls due to retry
-        assert mock_model_manager.query_model_with_validation.call_count == 2
+        assert mock_model_manager.query_for_evaluation.call_count == 2
         assert result.retry_count == 1
         assert result.original_stop_reason == 'length'
         assert result.final_stop_reason == 'stop'
@@ -137,7 +137,7 @@ class TestStoryEvaluatorQualityControl:
                                                               quality_control_config, evaluation_config, story_data):
         """Test that unreliable responses trigger retry logic."""
         # First call returns error, second call returns complete
-        mock_model_manager.query_model_with_validation.side_effect = [
+        mock_model_manager.query_for_evaluation.side_effect = [
             ('Error occurred', {'stop_reason': 'error', 'completion_tokens': 5}),
             ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
              {'stop_reason': 'stop', 'completion_tokens': 50})
@@ -147,7 +147,7 @@ class TestStoryEvaluatorQualityControl:
         result = evaluator.evaluate_single_story(story_data, evaluation_config, "test-model")
         
         # Should have made 2 calls due to retry
-        assert mock_model_manager.query_model_with_validation.call_count == 2
+        assert mock_model_manager.query_for_evaluation.call_count == 2
         assert result.retry_count == 1
         assert result.original_stop_reason == 'error'
         assert result.final_stop_reason == 'stop'
@@ -155,7 +155,7 @@ class TestStoryEvaluatorQualityControl:
     def test_max_retries_exceeded(self, mock_model_manager, quality_control_config, evaluation_config, story_data):
         """Test behavior when max retries are exceeded."""
         # All calls return incomplete responses
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement":',
             {'stop_reason': 'length', 'completion_tokens': 20}
         )
@@ -165,7 +165,7 @@ class TestStoryEvaluatorQualityControl:
         
         # Should have made max_retries + 1 calls
         expected_calls = quality_control_config.retry_policy.max_retries + 1
-        assert mock_model_manager.query_model_with_validation.call_count == expected_calls
+        assert mock_model_manager.query_for_evaluation.call_count == expected_calls
         assert result.retry_count == quality_control_config.retry_policy.max_retries
     
     def test_config_adjustment_for_retry(self, mock_model_manager, quality_control_config, 
@@ -181,7 +181,7 @@ class TestStoryEvaluatorQualityControl:
         def side_effect(*args, **kwargs):
             return responses.pop(0)
         
-        mock_model_manager.query_model_with_validation.side_effect = side_effect
+        mock_model_manager.query_for_evaluation.side_effect = side_effect
         
         evaluator = StoryEvaluator(mock_model_manager, quality_control_config)
         result = evaluator.evaluate_single_story(story_data, evaluation_config, "test-model")
@@ -191,7 +191,7 @@ class TestStoryEvaluatorQualityControl:
         assert result.stats['config_adjusted'] is True
         
         # Check that the second call had adjusted parameters
-        calls = mock_model_manager.query_model_with_validation.call_args_list
+        calls = mock_model_manager.query_for_evaluation.call_args_list
         assert len(calls) == 2
         
         # The prompt should be different due to adjusted max_tokens
@@ -308,7 +308,7 @@ class TestStoryEvaluatorQualityControl:
         quality_control_config.retry_policy.retry_delay = 2.0
         
         # First call returns incomplete, second returns complete
-        mock_model_manager.query_model_with_validation.side_effect = [
+        mock_model_manager.query_for_evaluation.side_effect = [
             ('{"grammar": 4, "engagement":', {'stop_reason': 'length', 'completion_tokens': 20}),
             ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
              {'stop_reason': 'stop', 'completion_tokens': 50})
@@ -325,7 +325,7 @@ class TestStoryEvaluatorQualityControl:
                                            evaluation_config, story_data):
         """Test that quality flags are set correctly based on quality results."""
         # Mock incomplete response
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement":',
             {'stop_reason': 'length', 'completion_tokens': 20}
         )
@@ -341,7 +341,7 @@ class TestStoryEvaluatorQualityControl:
                                                    evaluation_config, story_data):
         """Test that original and final stop reasons are tracked correctly."""
         # First call returns incomplete, second returns complete
-        mock_model_manager.query_model_with_validation.side_effect = [
+        mock_model_manager.query_for_evaluation.side_effect = [
             ('{"grammar": 4, "engagement":', {'stop_reason': 'length', 'completion_tokens': 20}),
             ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
              {'stop_reason': 'stop', 'completion_tokens': 50})
@@ -381,7 +381,7 @@ class TestQualityControlIntegrationEdgeCases:
         # Should return default scores without calling the model
         assert result.scores is not None
         assert all(score == 0.0 for score in result.scores.values() if isinstance(score, (int, float)))
-        assert mock_model_manager.query_model_with_validation.call_count == 0
+        assert mock_model_manager.query_for_evaluation.call_count == 0
     
     def test_evaluation_with_failed_generation_marker(self, mock_model_manager, quality_control_config):
         """Test evaluation behavior with failed generation marker."""
@@ -395,12 +395,12 @@ class TestQualityControlIntegrationEdgeCases:
         # Should return default scores without calling the model
         assert result.scores is not None
         assert all(score == 0.0 for score in result.scores.values() if isinstance(score, (int, float)))
-        assert mock_model_manager.query_model_with_validation.call_count == 0
+        assert mock_model_manager.query_for_evaluation.call_count == 0
     
     def test_quality_controller_exception_handling(self, mock_model_manager, quality_control_config):
         """Test that exceptions in quality controller don't break evaluation."""
         # Mock successful model response
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good story"}',
             {'stop_reason': 'stop', 'completion_tokens': 50}
         )

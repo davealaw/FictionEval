@@ -19,7 +19,7 @@ from datetime import datetime
 import tqdm
 
 from config.pipeline_config import PipelineConfig, GenerationConfig, EvaluationConfig, load_default_config, merge_configs
-from pipeline.model_manager import ModelManager, ModelManagerError, LMStudioConnectionError
+from pipeline.model_manager import ModelManager, ModelManagerError
 from pipeline.story_generator import StoryGenerator, StoryPrompt, GeneratedStory, StoryGenerationError
 from pipeline.story_evaluator import StoryEvaluator, EvaluatedStory, StoryEvaluationError
 from pipeline.output_manager import OutputManager
@@ -102,17 +102,8 @@ class StoryPipeline:
         self.config = config
         self.logger = self._setup_logging()
         
-        # Create retry configuration from pipeline config
-        from pipeline.model_manager import RetryConfig
-        retry_config = RetryConfig(
-            max_attempts=getattr(config, 'max_retries', 3),
-            base_delay=getattr(config, 'retry_delay', 1.0),
-            max_delay=10.0,
-            exponential_base=2.0
-        )
-        
-        # Initialize pipeline components with enhanced configuration
-        self.model_manager = ModelManager(retry_config)
+        # Initialize pipeline components with backend-aware configuration
+        self.model_manager = ModelManager.from_config(config)
         self.story_generator = StoryGenerator(self.model_manager)
         self.story_evaluator = StoryEvaluator(self.model_manager)
         self.output_manager = OutputManager(config.output_dir)
@@ -121,10 +112,20 @@ class StoryPipeline:
         self.start_time: Optional[float] = None
         self.errors: List[str] = []
         
-        self.logger.info(f"🚀 StoryPipeline initialized with config: "
-                        f"generator={config.generator_model}, evaluator={config.evaluator_model}")
-        self.logger.debug(f"Pipeline settings: auto_load={config.auto_load_models}, "
-                         f"cleanup={config.cleanup_models}, retries={retry_config.max_attempts}")
+        retry_config = self.model_manager.retry_config
+        self.logger.info(
+            "🚀 StoryPipeline initialized with config: generator=%s (%s), evaluator=%s (%s)",
+            config.generator_model,
+            self.model_manager.generator_backend_type,
+            config.evaluator_model,
+            self.model_manager.evaluator_backend_type,
+        )
+        self.logger.debug(
+            "Pipeline settings: auto_load=%s, cleanup=%s, retries=%s",
+            config.auto_load_models,
+            config.cleanup_models,
+            retry_config.max_attempts,
+        )
         
     def _setup_logging(self) -> logging.Logger:
         """
@@ -237,27 +238,13 @@ class StoryPipeline:
         except Exception as e:
             errors.append(f"Cannot create output directory {self.config.output_dir}: {e}")
         
-        # Validate LM Studio connection
-        try:
-            self.model_manager.validate_lm_studio_connection()
-            self.logger.info("✅ LM Studio connection validated")
-        except LMStudioConnectionError as e:
-            errors.append(f"LM Studio connection failed: {e}")
-        
-        # Validate model availability
-        if not errors:  # Only check models if LM Studio is accessible
-            try:
-                models_to_check = [self.config.generator_model, self.config.evaluator_model]
-                availability = self.model_manager.validate_model_availability(models_to_check)
-                
-                for model, available in availability.items():
-                    if available:
-                        self.logger.info(f"✅ Model '{model}' is available")
-                    else:
-                        errors.append(f"Model '{model}' is not available in LM Studio")
-                        
-            except Exception as e:
-                errors.append(f"Failed to validate model availability: {e}")
+        # Validate backends (LM Studio availability, cloud credentials)
+        backend_errors = self.model_manager.validate_backends(
+            self.config.generator_model,
+            self.config.evaluator_model,
+        )
+        for error in backend_errors:
+            errors.append(error)
         
         # Validate generation and evaluation criteria
         if not self.config.evaluation.criteria:
@@ -314,7 +301,10 @@ class StoryPipeline:
             # Load generator model if needed
             if self.config.auto_load_models:
                 self.logger.info("Loading generator model...")
-                self.model_manager.load_model_if_needed(self.config.generator_model)
+                self.model_manager.load_model_if_needed(
+                    self.config.generator_model,
+                    backend="generator",
+                )
             
             # Generate stories with optional progress tracking
             if getattr(self.config, 'enable_progress_bars', True):
@@ -395,7 +385,9 @@ class StoryPipeline:
                 self.logger.info("Switching to evaluator model...")
                 self.model_manager.switch_model(
                     from_model=self.config.generator_model,
-                    to_model=self.config.evaluator_model
+                    to_model=self.config.evaluator_model,
+                    from_backend="generator",
+                    to_backend="evaluator",
                 )
             
             # Convert GeneratedStory objects to dictionaries for evaluator
@@ -460,7 +452,11 @@ class StoryPipeline:
             self.errors.append(error_msg)
             raise PipelineError(error_msg)
     
-    def _run_output_phase(self, stories: List[EvaluatedStory]) -> Dict[str, str]:
+    def _run_output_phase(
+        self,
+        stories: List[EvaluatedStory],
+        extra_stats: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, str]:
         """
         Execute the output generation phase.
         
@@ -484,7 +480,11 @@ class StoryPipeline:
             story_dicts = [story.to_dict() for story in stories]
             
             # Export in all formats
-            output_files = self.output_manager.export_all_formats(story_dicts, base_filename)
+            output_files = self.output_manager.export_all_formats(
+                story_dicts,
+                base_filename,
+                extra_stats=extra_stats,
+            )
             
             self.logger.info(f"✅ Output phase completed. Files generated:")
             for format_name, file_path in output_files.items():
@@ -642,7 +642,9 @@ class StoryPipeline:
             
             # Phase 5: Output
             phase_start = time.time()
-            output_files = self._run_output_phase(evaluated_stories)
+            usage_summary = self.model_manager.get_usage_summary()
+            extra_stats = {"cloud_usage": usage_summary} if usage_summary else None
+            output_files = self._run_output_phase(evaluated_stories, extra_stats=extra_stats)
             phase_timings['output'] = time.time() - phase_start
             
             # Calculate comprehensive results
@@ -652,7 +654,10 @@ class StoryPipeline:
             
             # Generate final statistics
             story_dicts = [story.to_dict() for story in evaluated_stories]
-            statistics = self.output_manager.generate_summary_statistics(story_dicts)
+            statistics = self.output_manager.generate_summary_statistics(
+                story_dicts,
+                extra_stats=extra_stats,
+            )
             
             # Calculate performance metrics
             performance_metrics = self._calculate_performance_metrics(
@@ -970,6 +975,31 @@ OUTPUT FILES:
                             help='Disable automatic model loading')
     model_group.add_argument('--cleanup-models', action='store_true',
                             help='Unload models after pipeline completion')
+
+    # Backend configuration
+    backend_group = parser.add_argument_group('Backend Configuration')
+    backend_group.add_argument('--generator-backend',
+                              choices=['lmstudio', 'cloud'],
+                              default=None,
+                              help='Backend for story generation (default: config or lmstudio)')
+    backend_group.add_argument('--generator-api-url', type=str, default=None,
+                              help='API base URL for generator cloud backend')
+    backend_group.add_argument('--generator-api-key', type=str, default=None,
+                              help='API key for generator cloud backend (supports ${ENV_VAR})')
+    backend_group.add_argument('--evaluator-backend',
+                              choices=['lmstudio', 'cloud'],
+                              default=None,
+                              help='Backend for story evaluation (default: config or lmstudio)')
+    backend_group.add_argument('--evaluator-api-url', type=str, default=None,
+                              help='API base URL for evaluator cloud backend')
+    backend_group.add_argument('--evaluator-api-key', type=str, default=None,
+                              help='API key for evaluator cloud backend (supports ${ENV_VAR})')
+    backend_group.add_argument('--cloud-timeout', type=int, default=None,
+                              help='Timeout for cloud requests in seconds')
+    backend_group.add_argument('--cloud-max-retries', type=int, default=None,
+                              help='Max retries for cloud requests (rate limit)')
+    backend_group.add_argument('--cloud-retry-delay', type=float, default=None,
+                              help='Base retry delay for cloud requests in seconds')
     
     # Logging and debugging
     debug_group = parser.add_argument_group('Logging and Debugging')
@@ -1024,6 +1054,26 @@ def main():
             cli_overrides['auto_load_models'] = False
         if args.cleanup_models:
             cli_overrides['cleanup_models'] = True
+
+        # Backend configuration
+        if args.generator_backend is not None:
+            cli_overrides['generator_backend'] = args.generator_backend
+        if args.generator_api_url is not None:
+            cli_overrides['generator_api_url'] = args.generator_api_url
+        if args.generator_api_key is not None:
+            cli_overrides['generator_api_key'] = args.generator_api_key
+        if args.evaluator_backend is not None:
+            cli_overrides['evaluator_backend'] = args.evaluator_backend
+        if args.evaluator_api_url is not None:
+            cli_overrides['evaluator_api_url'] = args.evaluator_api_url
+        if args.evaluator_api_key is not None:
+            cli_overrides['evaluator_api_key'] = args.evaluator_api_key
+        if args.cloud_timeout is not None:
+            cli_overrides['cloud_timeout'] = args.cloud_timeout
+        if args.cloud_max_retries is not None:
+            cli_overrides['cloud_max_retries'] = args.cloud_max_retries
+        if args.cloud_retry_delay is not None:
+            cli_overrides['cloud_retry_delay'] = args.cloud_retry_delay
         
         # Logging and debugging
         if args.verbose:

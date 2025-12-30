@@ -67,7 +67,7 @@ class TestEndToEndQualityControlWorkflow:
     def test_complete_workflow_with_successful_evaluation(self, mock_model_manager, quality_config, evaluation_config):
         """Test complete workflow with successful evaluation on first attempt."""
         # Mock successful response
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Excellent story"}',
             {
                 'completion_tokens': 45,
@@ -114,7 +114,7 @@ class TestEndToEndQualityControlWorkflow:
              {'stop_reason': 'stop', 'completion_tokens': 45})
         ]
         
-        mock_model_manager.query_model_with_validation.side_effect = responses
+        mock_model_manager.query_for_evaluation.side_effect = responses
         
         evaluator = StoryEvaluator(mock_model_manager, quality_config)
         
@@ -142,12 +142,12 @@ class TestEndToEndQualityControlWorkflow:
         assert quality_metrics.successful_retries == 1
         
         # Verify model was called twice
-        assert mock_model_manager.query_model_with_validation.call_count == 2
+        assert mock_model_manager.query_for_evaluation.call_count == 2
     
     def test_complete_workflow_with_max_retries_exceeded(self, mock_model_manager, quality_config, evaluation_config):
         """Test complete workflow when max retries are exceeded."""
         # All calls return incomplete responses
-        mock_model_manager.query_model_with_validation.return_value = (
+        mock_model_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement":',
             {'stop_reason': 'length', 'completion_tokens': 15}
         )
@@ -177,7 +177,7 @@ class TestEndToEndQualityControlWorkflow:
         
         # Verify correct number of model calls
         expected_calls = quality_config.retry_policy.max_retries + 1
-        assert mock_model_manager.query_model_with_validation.call_count == expected_calls
+        assert mock_model_manager.query_for_evaluation.call_count == expected_calls
     
     def test_batch_evaluation_workflow(self, mock_model_manager, quality_config, evaluation_config):
         """Test complete workflow with batch evaluation including mixed quality results."""
@@ -195,7 +195,7 @@ class TestEndToEndQualityControlWorkflow:
              {'stop_reason': 'stop', 'completion_tokens': 30}),  # Retry success
         ]
         
-        mock_model_manager.query_model_with_validation.side_effect = responses
+        mock_model_manager.query_for_evaluation.side_effect = responses
         
         evaluator = StoryEvaluator(mock_model_manager, quality_config)
         
@@ -230,7 +230,7 @@ class TestEndToEndQualityControlWorkflow:
         assert quality_metrics.successful_retries == 2
         
         # Verify model call count (3 initial + 2 retries)
-        assert mock_model_manager.query_model_with_validation.call_count == 5
+        assert mock_model_manager.query_for_evaluation.call_count == 5
 
 
 class TestQualityControlMockScenarios:
@@ -407,7 +407,7 @@ class TestQualityControlPerformance:
     def mock_model_manager(self):
         """Create a mock ModelManager for performance testing."""
         manager = Mock(spec=ModelManager)
-        manager.query_model_with_validation.return_value = (
+        manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
             {'stop_reason': 'stop', 'completion_tokens': 40}
         )
@@ -507,7 +507,7 @@ class TestQualityControlPerformance:
              {'stop_reason': 'stop', 'completion_tokens': 40})  # Complete on retry
         ]
         
-        mock_model_manager.query_model_with_validation.side_effect = responses * 25  # 25 stories with retries
+        mock_model_manager.query_for_evaluation.side_effect = responses * 25  # 25 stories with retries
         
         quality_config = QualityControlConfig(
             enabled=True,
@@ -860,7 +860,7 @@ class TestQualityControlIntegrationWithPipeline:
             ('{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
              {'stop_reason': 'stop', 'completion_tokens': 45})
         ]
-        mock_manager.query_model_with_validation.side_effect = responses
+        mock_manager.query_for_evaluation.side_effect = responses
         
         # Create evaluator with quality control
         quality_config = QualityControlConfig(
@@ -875,11 +875,11 @@ class TestQualityControlIntegrationWithPipeline:
         result = evaluator.evaluate_single_story(story_data, eval_config, "test-model")
         
         # Verify retry occurred with adjusted parameters
-        assert mock_manager.query_model_with_validation.call_count == 2
+        assert mock_manager.query_for_evaluation.call_count == 2
         assert result.retry_count == 1
         
         # Verify second call had increased tokens
-        calls = mock_manager.query_model_with_validation.call_args_list
+        calls = mock_manager.query_for_evaluation.call_args_list
         # The exact parameter checking would depend on how the prompt is constructed
         assert len(calls) == 2
     
@@ -889,7 +889,7 @@ class TestQualityControlIntegrationWithPipeline:
         
         # Create evaluator without quality control (legacy mode)
         mock_manager = Mock()
-        mock_manager.query_model_with_validation.return_value = (
+        mock_manager.query_for_evaluation.return_value = (
             '{"grammar": 4, "engagement": 3, "originality": 5, "character": 4, "summary": "Good"}',
             {'stop_reason': 'stop', 'completion_tokens': 40}
         )

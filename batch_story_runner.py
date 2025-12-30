@@ -37,6 +37,7 @@ import multiprocessing as mp
 
 import tqdm
 
+from pipeline.model_entry import ModelEntry, load_model_entries, validate_cloud_credentials
 
 @dataclass
 class BatchState:
@@ -303,6 +304,21 @@ class AdvancedBatchRunner:
         
         # Initialize batch state
         self.models = self.read_models(args.models_file)
+
+        valid, errors = validate_cloud_credentials(
+            self.models,
+            getattr(args, "generator_api_url", ""),
+            getattr(args, "generator_api_key", ""),
+        )
+        if not valid:
+            raise ValueError("; ".join(errors))
+
+        if getattr(args, "evaluator_backend", "") == "cloud":
+            if not getattr(args, "evaluator_api_url", "") or not getattr(args, "evaluator_api_key", ""):
+                raise ValueError(
+                    "Evaluator cloud backend selected but evaluator_api_url/api_key not provided"
+                )
+
         self.state_manager.update_batch_state(
             batch_id=self.batch_id,
             total_models=len(self.models),
@@ -348,48 +364,62 @@ class AdvancedBatchRunner:
             "passthrough_args": getattr(self.args, 'passthrough', [])
         }
     
-    def read_models(self, models_file: Path) -> List[str]:
-        """Read models from file with enhanced error handling."""
-        models = []
+    def read_models(self, models_file: Path) -> List[ModelEntry]:
+        """Read models from file with backend-aware parsing."""
         try:
-            for line_num, raw in enumerate(models_file.read_text(encoding="utf-8").splitlines(), 1):
-                line = raw.strip()
-                if not line or line.startswith("#"):
-                    continue
-                models.append(line)
-            
-            if not models:
-                raise ValueError(f"No models found in {models_file}")
-            
-            self.logger.info(f"📁 Loaded {len(models)} models from {models_file}")
-            return models
-            
+            default_backend = getattr(self.args, "generator_backend", "lmstudio") or "lmstudio"
+            entries = load_model_entries(models_file, default_backend=default_backend)
+            self.logger.info(f"📁 Loaded {len(entries)} models from {models_file}")
+            return entries
         except FileNotFoundError:
             raise ValueError(f"Models file not found: {models_file}")
         except Exception as e:
             raise ValueError(f"Error reading models file: {e}")
     
-    def run_single_model(self, model: str, model_index: int) -> ModelResult:
+    def run_single_model(self, entry: ModelEntry, model_index: int) -> ModelResult:
         """Run pipeline for a single model with enhanced monitoring."""
-        self.logger.info(f"🎯 [{model_index + 1}/{len(self.models)}] Starting: {model}")
+        model_label = str(entry)
+        self.logger.info(f"🎯 [{model_index + 1}/{len(self.models)}] Starting: {model_label}")
         
         # Update shared state
-        self.state_manager.update_batch_state(current_model=model)
-        self.state_manager.log_progress_event(model, "started", {"index": model_index})
+        self.state_manager.update_batch_state(current_model=model_label)
+        self.state_manager.log_progress_event(model_label, "started", {"index": model_index})
         
         start_time = time.time()
         
         # Build command with shared configuration
-        log_path = Path(self.args.log_dir) / f"{model.replace('/', '_')}_{self.batch_id}.log"
+        safe_model = entry.model_key.replace('/', '_').replace(':', '_')
+        log_path = Path(self.args.log_dir) / f"{entry.backend}_{safe_model}_{self.batch_id}.log"
         
         cmd = [
             self.args.python_exe,
             self.args.script,
-            "--generator-model", model,
+            "--generator-model", entry.model_key,
+            "--generator-backend", entry.backend,
             "--evaluator-model", self.args.evaluator_model,
             "--prompts", str(self.args.prompts),
-            "--output-dir", f"output/batch_{self.batch_id}/model_{model.replace('/', '_')}",
+            "--output-dir", f"output/batch_{self.batch_id}/model_{entry.backend}_{safe_model}",
         ] + getattr(self.args, 'passthrough', [])
+
+        if entry.backend == "cloud":
+            if getattr(self.args, "generator_api_url", None):
+                cmd.extend(["--generator-api-url", self.args.generator_api_url])
+            if getattr(self.args, "generator_api_key", None):
+                cmd.extend(["--generator-api-key", self.args.generator_api_key])
+
+        if getattr(self.args, "evaluator_backend", None):
+            cmd.extend(["--evaluator-backend", self.args.evaluator_backend])
+        if getattr(self.args, "evaluator_api_url", None):
+            cmd.extend(["--evaluator-api-url", self.args.evaluator_api_url])
+        if getattr(self.args, "evaluator_api_key", None):
+            cmd.extend(["--evaluator-api-key", self.args.evaluator_api_key])
+
+        if getattr(self.args, "cloud_timeout", None) is not None:
+            cmd.extend(["--cloud-timeout", str(self.args.cloud_timeout)])
+        if getattr(self.args, "cloud_max_retries", None) is not None:
+            cmd.extend(["--cloud-max-retries", str(self.args.cloud_max_retries)])
+        if getattr(self.args, "cloud_retry_delay", None) is not None:
+            cmd.extend(["--cloud-retry-delay", str(self.args.cloud_retry_delay)])
         
         # Only add batch communication args if the script supports them
         # For now, we'll use environment variables for backward compatibility
@@ -397,7 +427,7 @@ class AdvancedBatchRunner:
         env.update({
             'BATCH_ID': self.batch_id,
             'BATCH_STATE_FILE': str(self.state_file),
-            'BATCH_MODEL': model
+            'BATCH_MODEL': entry.model_key
         })
         
         try:
@@ -629,7 +659,7 @@ class AdvancedBatchRunner:
                     performance_metrics["themes"] = themes
                 
                 result = ModelResult(
-                    model=model,
+                    model=model_label,
                     success=process.returncode == 0,
                     exit_code=process.returncode,
                     execution_time=execution_time,
@@ -643,7 +673,7 @@ class AdvancedBatchRunner:
                 
                 # Record result in shared state
                 self.state_manager.record_model_result(result)
-                self.state_manager.log_progress_event(model, "completed", asdict(result))
+                self.state_manager.log_progress_event(model_label, "completed", asdict(result))
                 
                 if result.success:
                     # Show progress information if available
@@ -656,10 +686,10 @@ class AdvancedBatchRunner:
                         scores_str = ", ".join([f"{k}={v:.2f}" for k, v in individual_scores.items()])
                         progress_info += f"\n    Scores: {scores_str}"
                     
-                    self.logger.info(f"✅ [{model_index + 1}/{len(self.models)}] Completed: {model} "
+                    self.logger.info(f"✅ [{model_index + 1}/{len(self.models)}] Completed: {model_label} "
                                    f"({execution_time:.1f}s, {stories_generated or 0} stories){progress_info}")
                 else:
-                    self.logger.error(f"❌ [{model_index + 1}/{len(self.models)}] Failed: {model} "
+                    self.logger.error(f"❌ [{model_index + 1}/{len(self.models)}] Failed: {model_label} "
                                     f"(exit code: {process.returncode})")
                 
                 return result
@@ -667,7 +697,7 @@ class AdvancedBatchRunner:
         except Exception as e:
             execution_time = time.time() - start_time
             error_result = ModelResult(
-                model=model,
+                model=model_label,
                 success=False,
                 exit_code=-1,
                 execution_time=execution_time,
@@ -680,7 +710,9 @@ class AdvancedBatchRunner:
             )
             
             self.state_manager.record_model_result(error_result)
-            self.logger.error(f"💥 [{model_index + 1}/{len(self.models)}] Exception in {model}: {e}")
+            self.logger.error(
+                f"💥 [{model_index + 1}/{len(self.models)}] Exception in {model_label}: {e}"
+            )
             return error_result
     
     def run_batch(self):
@@ -697,8 +729,8 @@ class AdvancedBatchRunner:
         
         try:
             results = []
-            for i, model in enumerate(self.models):
-                result = self.run_single_model(model, i)
+            for i, entry in enumerate(self.models):
+                result = self.run_single_model(entry, i)
                 results.append(result)
                 
                 # Update batch progress
@@ -712,7 +744,7 @@ class AdvancedBatchRunner:
                 
                 # Check if we should continue
                 if not result.success and not self.args.continue_on_error:
-                    self.logger.error(f"💥 Stopping batch due to failure in {model}")
+                    self.logger.error(f"💥 Stopping batch due to failure in {entry}")
                     break
             
             return results
@@ -927,6 +959,24 @@ FEATURES:
                        help="Python executable to use (default: current interpreter)")
     parser.add_argument("--evaluator-model", default="qwen2.5-72b-instruct-awq",
                        help="Evaluator model for all runs (default: qwen2.5-72b-instruct-awq)")
+    parser.add_argument("--generator-backend", choices=["lmstudio", "cloud"], default=None,
+                       help="Default backend for generator models (default: lmstudio)")
+    parser.add_argument("--generator-api-url", default="",
+                       help="API base URL for generator cloud backend")
+    parser.add_argument("--generator-api-key", default="",
+                       help="API key for generator cloud backend (supports ${ENV_VAR})")
+    parser.add_argument("--evaluator-backend", choices=["lmstudio", "cloud"], default=None,
+                       help="Backend for evaluator model (default: lmstudio)")
+    parser.add_argument("--evaluator-api-url", default="",
+                       help="API base URL for evaluator cloud backend")
+    parser.add_argument("--evaluator-api-key", default="",
+                       help="API key for evaluator cloud backend (supports ${ENV_VAR})")
+    parser.add_argument("--cloud-timeout", type=int, default=None,
+                       help="Timeout for cloud requests in seconds")
+    parser.add_argument("--cloud-max-retries", type=int, default=None,
+                       help="Max retries for cloud requests (rate limit)")
+    parser.add_argument("--cloud-retry-delay", type=float, default=None,
+                       help="Base retry delay for cloud requests in seconds")
     parser.add_argument("--prompts", default="data/story_prompts.jsonl", type=Path,
                        help="Prompts file for all runs (default: data/story_prompts.jsonl)")
     parser.add_argument("--log-dir", default="logs", type=Path,

@@ -313,7 +313,11 @@ class OutputManager:
                 logger.debug(f"Full traceback:\n{traceback.format_exc()}")
             raise
     
-    def generate_summary_statistics(self, stories: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def generate_summary_statistics(
+        self,
+        stories: List[Dict[str, Any]],
+        extra_stats: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         """
         Generate comprehensive summary statistics for the stories.
         
@@ -324,7 +328,7 @@ class OutputManager:
             Dict containing summary statistics
         """
         if not stories:
-            return {
+            stats = {
                 "total_stories": 0,
                 "successful_generations": 0,
                 "successful_evaluations": 0,
@@ -347,6 +351,9 @@ class OutputManager:
                 },
                 "timestamp": datetime.now().isoformat()
             }
+            if extra_stats:
+                stats.update(extra_stats)
+            return stats
         
         # Initialize statistics
         stats = {
@@ -570,6 +577,9 @@ class OutputManager:
             
             qc_stats["quality_flags_distribution"] = flag_counts
         
+        if extra_stats:
+            stats.update(extra_stats)
+
         return stats
     
     def save_stories_jsonl(self, stories: List[Dict[str, Any]], model_name: str) -> str:
@@ -1148,8 +1158,13 @@ class OutputManager:
         
         return str(output_path)
 
-    def export_all_formats(self, stories: List[Dict[str, Any]], base_filename: str,
-                          quality_filters: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    def export_all_formats(
+        self,
+        stories: List[Dict[str, Any]],
+        base_filename: str,
+        quality_filters: Optional[Dict[str, Any]] = None,
+        extra_stats: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, str]:
         """
         Export stories in all supported formats and generate summary statistics.
         
@@ -1179,7 +1194,7 @@ class OutputManager:
         output_files['csv'] = str(self.output_dir / csv_path)
         
         # Generate and save statistics
-        stats = self.generate_summary_statistics(stories)
+        stats = self.generate_summary_statistics(stories, extra_stats=extra_stats)
         stats_path = f"{base_filename}_summary.json"
         self.save_summary_statistics(stats, stats_path)
         output_files['summary'] = str(self.output_dir / stats_path)

@@ -52,6 +52,68 @@ python story_pipeline.py --config config/academic_research_config.json --prompts
 
 ---
 
+## ☁️ Cloud Model Support (OpenAI/OpenRouter)
+
+FictionEval supports cloud-based LLMs via **OpenAI or OpenRouter-compatible** endpoints. You can mix local and cloud backends (e.g., local generation + cloud evaluation).
+
+### Local Generation + Cloud Evaluation
+
+```bash
+python story_pipeline.py \
+  --generator-model "llama-3.1-8b-instruct" \
+  --generator-backend lmstudio \
+  --evaluator-model "anthropic/claude-3.5-sonnet" \
+  --evaluator-backend cloud \
+  --evaluator-api-url "https://openrouter.ai/api/v1" \
+  --evaluator-api-key "${OPENROUTER_API_KEY}" \
+  --prompts data/story_prompts.jsonl
+```
+
+### Full Cloud Pipeline
+
+```bash
+python story_pipeline.py \
+  --generator-model "gpt-4o" \
+  --generator-backend cloud \
+  --generator-api-url openai \
+  --generator-api-key "${OPENAI_API_KEY}" \
+  --evaluator-model "gpt-4o" \
+  --evaluator-backend cloud \
+  --evaluator-api-url openai \
+  --evaluator-api-key "${OPENAI_API_KEY}" \
+  --prompts data/story_prompts.jsonl
+```
+
+### Batch Runner with Cloud Backends
+
+```bash
+# models.txt (prefix with cloud: or lmstudio: to mix backends)
+# cloud:gpt-4o-mini
+# cloud:openai/gpt-4.1-mini
+# lmstudio:llama-3.1-8b-instruct
+
+python batch_story_runner.py \
+  --models-file models.txt \
+  --generator-backend cloud \
+  --generator-api-url openai \
+  --generator-api-key "${OPENAI_API_KEY}" \
+  --evaluator-model "gpt-4o-mini" \
+  --evaluator-backend cloud \
+  --evaluator-api-url "https://openrouter.ai/api/v1" \
+  --evaluator-api-key "${OPENROUTER_API_KEY}" \
+  --prompts data/story_prompts.jsonl \
+  --continue-on-error
+```
+
+### Environment Variables
+
+```bash
+export OPENAI_API_KEY="sk-..."
+export OPENROUTER_API_KEY="sk-or-..."
+```
+
+> Other providers (Anthropic, Azure OpenAI, Gemini, etc.) are future enhancements and will require provider-specific adapters or an OpenAI-compatible gateway.
+
 ## 🏗️ Benchmarking Architecture
 
 FictionEval consists of integrated modules that work together to assess LLM creative writing capabilities:
@@ -298,6 +360,15 @@ python story_pipeline_enhanced.py \
 --log-dir DIR                # Per-model log directory (default: logs)
 --workdir DIR                # Working directory for execution
 --continue-on-error          # Keep going if a model fails
+--generator-backend BACKEND  # lmstudio or cloud (default: lmstudio)
+--generator-api-url URL      # Cloud API base URL (openai/openrouter or full URL)
+--generator-api-key KEY      # Cloud API key (supports ${ENV_VAR})
+--evaluator-backend BACKEND  # lmstudio or cloud
+--evaluator-api-url URL      # Cloud API base URL (openai/openrouter or full URL)
+--evaluator-api-key KEY      # Cloud API key (supports ${ENV_VAR})
+--cloud-timeout SECONDS      # Cloud request timeout
+--cloud-max-retries COUNT    # Cloud retry attempts for rate limits
+--cloud-retry-delay SECONDS  # Base delay between cloud retries
 
 # Pass-through options (after --)
 python batch_story_runner.py [options] -- --temperature 0.9 --verbose
@@ -314,6 +385,16 @@ phi-4
 serpents-tongue-l3.3-70b-0.3
 qwen2.5-72b-instruct-awq
 ```
+
+You can also prefix entries to mix backends:
+
+```bash
+cloud:gpt-4o-mini
+cloud:openai/gpt-4.1-mini
+lmstudio:llama-3.1-8b-instruct
+```
+
+If no prefix is provided, the default is `--generator-backend` (or `lmstudio` if not set).
 
 ---
 

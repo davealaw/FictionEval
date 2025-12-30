@@ -299,6 +299,15 @@ class PipelineConfig:
         generator_model (str): Model key for story generation (e.g., "llama-3.2-3b").
         evaluator_model (str): Model key for story evaluation (e.g., "qwen2.5-7b").
         prompts_file (str): Path to JSONL file containing story prompts.
+        generator_backend (str): Backend for generator ("lmstudio" or "cloud").
+        generator_api_url (str): API URL for cloud generator.
+        generator_api_key (str): API key for cloud generator.
+        evaluator_backend (str): Backend for evaluator ("lmstudio" or "cloud").
+        evaluator_api_url (str): API URL for cloud evaluator.
+        evaluator_api_key (str): API key for cloud evaluator.
+        cloud_timeout (int): Timeout for cloud API requests in seconds.
+        cloud_max_retries (int): Max retries for cloud rate limits.
+        cloud_retry_delay (float): Base retry delay for cloud requests.
         output_dir (str): Directory for output files and logs.
         generation (GenerationConfig): Configuration for story generation.
         evaluation (EvaluationConfig): Configuration for story evaluation.
@@ -326,6 +335,15 @@ class PipelineConfig:
     generator_model: str
     evaluator_model: str
     prompts_file: str
+    generator_backend: str = "lmstudio"
+    generator_api_url: str = ""
+    generator_api_key: str = ""
+    evaluator_backend: str = "lmstudio"
+    evaluator_api_url: str = ""
+    evaluator_api_key: str = ""
+    cloud_timeout: int = 120
+    cloud_max_retries: int = 3
+    cloud_retry_delay: float = 1.0
     output_dir: str = "output"
     generation: GenerationConfig = field(default_factory=GenerationConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)

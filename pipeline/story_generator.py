@@ -379,9 +379,10 @@ class StoryGenerator:
             
             # Generate the story using model manager
             logger.debug(f"Sending generation request to model '{model_key}'...")
-            response, stats = self.model_manager.query_model_with_validation(
+            response, stats = self.model_manager.query_for_generation(
                 prompt=full_prompt,
                 model_key=model_key,
+                config=config,
                 current=story_id
             )
             
@@ -492,7 +493,7 @@ class StoryGenerator:
         # Ensure the model is loaded before starting batch generation
         try:
             logger.info(f"🔄 Preparing model '{model_key}' for batch generation...")
-            self.model_manager.load_model_if_needed(model_key)
+            self.model_manager.load_model_if_needed(model_key, backend="generator")
         except Exception as e:
             logger.error(f"💥 Failed to load model '{model_key}' for batch generation: {e}")
             raise StoryGenerationError(f"Failed to load model '{model_key}' for batch generation: {e}")

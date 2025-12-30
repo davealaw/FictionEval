@@ -127,20 +127,17 @@ class TestPipelineIntegration(unittest.TestCase):
         """Clean up test fixtures"""
         shutil.rmtree(self.test_dir)
     
-    @patch('pipeline.model_manager.ModelManager.validate_lm_studio_connection')
-    @patch('pipeline.model_manager.ModelManager.validate_model_availability')
+    @patch('pipeline.model_manager.ModelManager.validate_backends')
     @patch('pipeline.model_manager.ModelManager.load_model_if_needed')
     @patch('pipeline.model_manager.ModelManager.switch_model')
     @patch('pipeline.story_generator.StoryGenerator.generate_single_story')
     @patch('pipeline.story_evaluator.StoryEvaluator.evaluate_single_story')
-    def test_end_to_end_pipeline_execution(self, mock_evaluate, mock_generate, 
-                                         mock_switch, mock_load, mock_validate_models, 
-                                         mock_validate_connection):
+    def test_end_to_end_pipeline_execution(self, mock_evaluate, mock_generate,
+                                         mock_switch, mock_load, mock_validate_backends):
         """Test complete end-to-end pipeline execution with mocked LM Studio calls"""
         
         # Setup mocks
-        mock_validate_connection.return_value = True
-        mock_validate_models.return_value = {"test-generator": True, "test-evaluator": True}
+        mock_validate_backends.return_value = []
         mock_load.return_value = True
         mock_switch.return_value = True
         
@@ -170,8 +167,7 @@ class TestPipelineIntegration(unittest.TestCase):
             self.assertTrue(Path(file_path).exists())
         
         # Verify model operations were called
-        mock_validate_connection.assert_called_once()
-        mock_validate_models.assert_called_once()
+        mock_validate_backends.assert_called_once()
         mock_load.assert_called()
         mock_switch.assert_called()
         
@@ -199,8 +195,7 @@ class TestPipelineIntegration(unittest.TestCase):
         
         with patch.multiple(
             'pipeline.model_manager.ModelManager',
-            validate_lm_studio_connection=Mock(return_value=True),
-            validate_model_availability=Mock(return_value={"test-generator": True, "test-evaluator": True}),
+            validate_backends=Mock(return_value=[]),
             load_model_if_needed=Mock(return_value=True),
             switch_model=Mock(return_value=True)
         ):
@@ -242,20 +237,17 @@ class TestPipelineIntegration(unittest.TestCase):
                     self.assertIsNotNone(prompt.prompt)
                     # Theme and time_period may be None for some prompts
     
-    @patch('pipeline.model_manager.ModelManager.validate_lm_studio_connection')
-    @patch('pipeline.model_manager.ModelManager.validate_model_availability')
+    @patch('pipeline.model_manager.ModelManager.validate_backends')
     @patch('pipeline.model_manager.ModelManager.load_model_if_needed')
     @patch('pipeline.model_manager.ModelManager.switch_model')
     @patch('pipeline.story_generator.StoryGenerator.generate_single_story')
     @patch('pipeline.story_evaluator.StoryEvaluator.evaluate_single_story')
     def test_csv_output_compatibility(self, mock_evaluate, mock_generate, 
-                                    mock_switch, mock_load, mock_validate_models, 
-                                    mock_validate_connection):
+                                    mock_switch, mock_load, mock_validate_backends):
         """Test that CSV output is compatible with existing plot_model_comparisons.py script"""
         
         # Setup mocks
-        mock_validate_connection.return_value = True
-        mock_validate_models.return_value = {"test-generator": True, "test-evaluator": True}
+        mock_validate_backends.return_value = []
         mock_load.return_value = True
         mock_switch.return_value = True
         mock_generate.side_effect = self.mock_generated_stories
@@ -298,18 +290,16 @@ class TestPipelineIntegration(unittest.TestCase):
         self.assertEqual(set(df['theme'].tolist()), set(expected_themes))
         self.assertEqual(set(df['time_period'].tolist()), set(expected_periods))
     
-    @patch('pipeline.model_manager.ModelManager.validate_lm_studio_connection')
-    @patch('pipeline.model_manager.ModelManager.validate_model_availability')
+    @patch('pipeline.model_manager.ModelManager.validate_backends')
     @patch('pipeline.model_manager.ModelManager.load_model_if_needed')
     @patch('pipeline.model_manager.ModelManager.switch_model')
     @patch('pipeline.model_manager.ModelManager.cleanup_models')
     def test_model_switching_and_cleanup(self, mock_cleanup, mock_switch, mock_load, 
-                                       mock_validate_models, mock_validate_connection):
+                                       mock_validate_backends):
         """Test model switching scenarios and resource cleanup functionality"""
         
         # Setup mocks
-        mock_validate_connection.return_value = True
-        mock_validate_models.return_value = {"test-generator": True, "test-evaluator": True}
+        mock_validate_backends.return_value = []
         mock_load.return_value = True
         mock_switch.return_value = True
         mock_cleanup.return_value = {"test-generator": True, "test-evaluator": True}
@@ -329,8 +319,7 @@ class TestPipelineIntegration(unittest.TestCase):
             results = pipeline.run_pipeline()
             
             # Verify model operations were called in correct sequence
-            mock_validate_connection.assert_called_once()
-            mock_validate_models.assert_called_once()
+            mock_validate_backends.assert_called_once()
             
             # Verify generator model was loaded
             mock_load.assert_called()
@@ -338,7 +327,9 @@ class TestPipelineIntegration(unittest.TestCase):
             # Verify model switching occurred (generator -> evaluator)
             mock_switch.assert_called_with(
                 from_model="test-generator",
-                to_model="test-evaluator"
+                to_model="test-evaluator",
+                from_backend="generator",
+                to_backend="evaluator"
             )
             
             # Verify cleanup was called
@@ -347,14 +338,12 @@ class TestPipelineIntegration(unittest.TestCase):
             self.assertIn("test-generator", cleanup_call_args)
             self.assertIn("test-evaluator", cleanup_call_args)
     
-    @patch('pipeline.model_manager.ModelManager.validate_lm_studio_connection')
-    @patch('pipeline.model_manager.ModelManager.validate_model_availability')
-    def test_error_handling_and_recovery(self, mock_validate_models, mock_validate_connection):
+    @patch('pipeline.model_manager.ModelManager.validate_backends')
+    def test_error_handling_and_recovery(self, mock_validate_backends):
         """Test graceful error handling and recovery during pipeline execution"""
         
         # Setup mocks
-        mock_validate_connection.return_value = True
-        mock_validate_models.return_value = {"test-generator": True, "test-evaluator": True}
+        mock_validate_backends.return_value = []
         
         # Mock partial failures in generation
         with patch('pipeline.model_manager.ModelManager.load_model_if_needed') as mock_load, \

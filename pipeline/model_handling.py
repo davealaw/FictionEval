@@ -8,11 +8,11 @@ DEFAULT_CONFIG = {
     "timeout": 180,
     "SYSTEM_PROMPT": "You are a helpful assistant.",
     "GENERATION_PARAMS": {
-        "temperature": 0.0,
+        "temperature": 0.75,
         "topPSampling": 1.0,
         "topKSampling": 0,
         "repeatPenalty": 1.00,
-        "maxTokens": 5000
+        "maxTokens": 2000
     }
 }
 
@@ -199,4 +199,3 @@ def unload_model(model_key=None):
         logger.info(f"✅ Unloaded model: {model_key if model_key else '[active model]'}")
     except Exception as e:
         logger.error(f"Failed to unload model: {e}")
-

@@ -24,7 +24,7 @@ def read_requirements():
 
 setup(
     name="fictioneval",
-    version="1.0.2",
+    version="1.1.0",
     author="Dave Alaw",
     author_email="dave@example.com",
     description="LM Studio Story Evaluation Benchmark - Comprehensive LLM creative writing assessment",
