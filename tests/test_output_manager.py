@@ -33,7 +33,12 @@ class TestOutputManager(unittest.TestCase):
             {
                 "id": 1,
                 "prompt": "Write a story about a robot",
-                "story": "Once upon a time, there was a friendly robot named Beep.",
+                "story": (
+                    "Title: Beep at Dawn\n\n"
+                    "Beep woke before the city and listened to the tram wires sing in the fog. "
+                    "He spent each morning repairing clocks for neighbors who trusted his careful hands. "
+                    "When the mayor's tower stopped at sunrise, Beep climbed it alone and set the whole street moving again."
+                ),
                 "model": "test-model-1",
                 "theme": "sci-fi",
                 "time_period": "future",
@@ -55,7 +60,12 @@ class TestOutputManager(unittest.TestCase):
             {
                 "id": 2,
                 "prompt": "Write a story about magic",
-                "story": "The wizard cast a spell that changed everything.",
+                "story": (
+                    "Title: The Last Ember\n\n"
+                    "Mara found the ember buried beneath the old chapel stones and felt it answer her touch. "
+                    "She carried it through the storm while the village bells rang behind her. "
+                    "By midnight the ruined fields were glowing again, and the people finally understood what she had protected."
+                ),
                 "model": "test-model-2",
                 "theme": "fantasy",
                 "time_period": "medieval",
@@ -176,7 +186,12 @@ class TestOutputManager(unittest.TestCase):
             {
                 "id": 1,
                 "prompt": "Test prompt",
-                "story": "Test story",
+                "story": (
+                    "Title: A Small Test\n\n"
+                    "Jon crossed the bridge before dawn and counted the lights below. "
+                    "He almost turned back when the wind rose, but the letter in his pocket kept him moving. "
+                    "At the far gate he learned the journey had changed him more than the message ever could."
+                ),
                 "model": "test-model"
             }
         ]
@@ -237,7 +252,12 @@ class TestOutputManager(unittest.TestCase):
         partial_stories = [
             {
                 "id": 1,
-                "story": "Test story",
+                "story": (
+                    "Title: Partial Credit\n\n"
+                    "Nora waited beside the dry fountain until the market emptied around her. "
+                    "She heard her brother's whistle from the alley and knew the plan had worked. "
+                    "When the city watch arrived, she was already gone."
+                ),
                 "scores": {"grammar": 4.0}  # Only one score
             },
             {
@@ -252,6 +272,116 @@ class TestOutputManager(unittest.TestCase):
         self.assertEqual(stats['successful_generations'], 1)
         self.assertEqual(stats['successful_evaluations'], 1)
         self.assertEqual(stats['success_rates']['generation'], 50.0)
+
+    def test_generate_summary_statistics_excludes_generation_failed_placeholder(self):
+        """Failed-generation placeholders should not count as successful outputs."""
+        stories = [
+            {
+                "id": 1,
+                "story": "[GENERATION FAILED]",
+                "stats": {"error": "validation failed"},
+            },
+            {
+                "id": 2,
+                "story": (
+                    "Title: A Valid Story\n\n"
+                    "The train reached the coast at dusk and left Mara standing in salt wind for the first time in years. "
+                    "She laughed when the gulls stole her lunch from the railing. "
+                    "By the time the tide turned, she had decided to stay."
+                ),
+                "scores": {
+                    "grammar": 4.0,
+                    "engagement": 4.0,
+                    "originality": 4.0,
+                    "character": 4.0,
+                },
+            },
+        ]
+
+        stats = self.output_manager.generate_summary_statistics(stories)
+
+        self.assertEqual(stats["total_stories"], 2)
+        self.assertEqual(stats["successful_generations"], 1)
+        self.assertEqual(stats["success_rates"]["generation"], 50.0)
+
+    def test_generate_summary_statistics_excludes_invalid_generation_metadata(self):
+        """Stories with failed validation metadata should not count as successful."""
+        stories = [
+            {
+                "id": 1,
+                "story": "Title: Contaminated\n\nThis should not count.",
+                "scores": {
+                    "grammar": 4.0,
+                    "engagement": 4.0,
+                    "originality": 4.0,
+                    "character": 4.0,
+                },
+                "stats": {
+                    "story_validation": {
+                        "passed": False,
+                        "error_code": "meta_contamination",
+                    }
+                },
+            },
+            {
+                "id": 2,
+                "story": (
+                    "Title: A Valid Story\n\n"
+                    "The train reached the coast at dusk and left Mara standing in salt wind for the first time in years. "
+                    "She laughed when the gulls stole her lunch from the railing. "
+                    "By the time the tide turned, she had decided to stay."
+                ),
+                "scores": {
+                    "grammar": 4.0,
+                    "engagement": 4.0,
+                    "originality": 4.0,
+                    "character": 4.0,
+                },
+                "stats": {
+                    "story_validation": {
+                        "passed": True,
+                    }
+                },
+            },
+        ]
+
+        stats = self.output_manager.generate_summary_statistics(stories)
+
+        self.assertEqual(stats["successful_generations"], 1)
+        self.assertEqual(stats["successful_evaluations"], 1)
+        self.assertEqual(stats["success_rates"]["generation"], 50.0)
+
+    def test_generate_summary_statistics_revalidates_stale_positive_metadata(self):
+        """Current validation should override stale passed=true metadata on dirty rows."""
+        stories = [
+            {
+                "id": 1,
+                "story": (
+                    "Title: The Masque of Truth\n\n"
+                    "Thinking Process:\n"
+                    "1. Pick the best title.\n"
+                    "2. Draft the story later."
+                ),
+                "scores": {
+                    "grammar": 4.0,
+                    "engagement": 4.0,
+                    "originality": 4.0,
+                    "character": 4.0,
+                },
+                "stats": {
+                    "story_validation": {
+                        "passed": True,
+                        "error_code": None,
+                    }
+                },
+            }
+        ]
+
+        stats = self.output_manager.generate_summary_statistics(stories)
+
+        self.assertEqual(stats["successful_generations"], 0)
+        self.assertEqual(stats["successful_evaluations"], 0)
+        self.assertEqual(stats["success_rates"]["generation"], 0.0)
     
     def test_save_summary_statistics(self):
         """Test saving summary statistics to JSON file."""
@@ -362,7 +492,12 @@ class TestOutputManagerEdgeCases(unittest.TestCase):
             {
                 "id": 1,
                 "prompt": "Write about 日本",
-                "story": "これは日本の物語です。",
+                "story": (
+                    "Title: 日本の朝\n\n"
+                    "これは日本の小さな町で始まる物語です。"
+                    "海からの風が商店街を抜け、古い時計台の鐘を揺らしました。"
+                    "主人公はその音を合図に家を出て、新しい一日へ歩き出しました。"
+                ),
                 "scores": {"grammar": 4.0, "engagement": 4.0, "originality": 4.0, "character": 4.0},
                 "model": "test-model"
             }
@@ -395,7 +530,12 @@ class TestOutputManagerEdgeCases(unittest.TestCase):
             story = {
                 "id": i,
                 "prompt": f"Prompt {i}",
-                "story": f"Story {i}",
+                "story": (
+                    f"Title: Story {i}\n\n"
+                    f"Story {i} opens with a traveler arriving before sunrise. "
+                    f"They notice the square, the bells, and the anxious crowd waiting for news. "
+                    f"Before nightfall, they make a choice that changes the town."
+                ),
                 "model": f"model-{i % 3}",  # 3 different models
                 "scores": {
                     "grammar": 3.0 + (i % 3),

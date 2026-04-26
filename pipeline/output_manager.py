@@ -17,6 +17,7 @@ from datetime import datetime
 import statistics
 
 from .quality_control import QualityCategory, QualityResult
+from .story_validation import generation_succeeded
 
 logger = logging.getLogger(__name__)
 
@@ -392,11 +393,11 @@ class OutputManager:
         for story in stories:
             story_stats = story.get('stats', {})
             # Count successful operations
-            if story.get('story'):
+            if generation_succeeded(story):
                 stats["successful_generations"] += 1
             
             evaluation_error = story_stats.get('evaluation_error')
-            if story.get('scores') and not evaluation_error:
+            if generation_succeeded(story) and story.get('scores') and not evaluation_error:
                 stats["successful_evaluations"] += 1
                 
                 # Collect scores

@@ -10,6 +10,8 @@ from typing import List, Optional, Dict, Any
 import json
 import os
 
+DEFAULT_GENERATION_MAX_TOKENS = 5000
+
 
 @dataclass
 class GenerationConfig:
@@ -30,20 +32,45 @@ class GenerationConfig:
         repeat_penalty (float): Penalty for repeating tokens (1.0 = no penalty).
             Values > 1.0 discourage repetition.
         system_prompt (str): System prompt that defines the assistant's role and behavior.
+        adaptive_token_retry_enabled (bool): Retry once with a larger token budget when
+            a response looks truncated by token pressure.
+        adaptive_token_retry_factor (float): Multiplier applied to max_tokens for the
+            adaptive retry.
+        adaptive_token_retry_threshold (float): Completion/max_tokens ratio that counts
+            as token-cap pressure.
+        adaptive_token_retry_max_tokens (Optional[int]): Optional ceiling for the
+            adaptive retry token budget.
+        continue_on_missing_end (bool): Attempt a single continuation if END marker is missing.
+        continuation_max_tokens (Optional[int]): Token limit for continuation requests (defaults to max_tokens).
+        ending_repair_enabled (bool): Attempt one final ending-only repair when a long,
+            otherwise usable story prefix fails with a truncation-like ending issue.
+        ending_repair_min_words (int): Minimum cleaned story prefix length, in words,
+            required before ending repair is allowed.
+        ending_repair_max_tokens (Optional[int]): Optional ceiling for ending-repair
+            requests. Defaults to a small derived budget.
     
     Example:
         >>> config = GenerationConfig(
         ...     temperature=0.8,
-        ...     max_tokens=6000,
+        ...     max_tokens=DEFAULT_GENERATION_MAX_TOKENS,
         ...     system_prompt="You are a creative storyteller..."
         ... )
     """
     temperature: float = 0.75
-    max_tokens: int = 6000
+    max_tokens: int = DEFAULT_GENERATION_MAX_TOKENS
     top_p: float = 1.0
     top_k: int = 0
     repeat_penalty: float = 1.0
     system_prompt: str = "You are a helpful assistant who writes engaging and original short stories."
+    adaptive_token_retry_enabled: bool = True
+    adaptive_token_retry_factor: float = 1.5
+    adaptive_token_retry_threshold: float = 0.9
+    adaptive_token_retry_max_tokens: Optional[int] = None
+    continue_on_missing_end: bool = True
+    continuation_max_tokens: Optional[int] = None
+    ending_repair_enabled: bool = True
+    ending_repair_min_words: int = 500
+    ending_repair_max_tokens: Optional[int] = None
 
 
 @dataclass

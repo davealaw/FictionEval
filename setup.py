@@ -20,11 +20,19 @@ def read_requirements():
         with open("requirements.txt", "r", encoding="utf-8") as fh:
             return [line.strip() for line in fh if line.strip() and not line.startswith("#")]
     except FileNotFoundError:
-        return ["lmstudio>=0.2.0", "tqdm>=4.64.0", "pandas>=1.5.0", "matplotlib>=3.5.0", "seaborn>=0.12.0"]
+        return [
+            "lmstudio>=0.2.0",
+            "openai>=1.0.0",
+            "tqdm>=4.64.0",
+            "pandas>=1.5.0",
+            "matplotlib>=3.5.0",
+            "seaborn>=0.12.0",
+            "datasets>=2.0.0",
+        ]
 
 setup(
     name="fictioneval",
-    version="1.1.1",
+    version="1.2.0",
     author="Dave Alaw",
     author_email="dave@example.com",
     description="LM Studio Story Evaluation Benchmark - Comprehensive LLM creative writing assessment",

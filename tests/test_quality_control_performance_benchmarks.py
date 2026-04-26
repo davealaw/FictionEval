@@ -23,6 +23,15 @@ from pipeline.story_evaluator import StoryEvaluator
 from config.pipeline_config import EvaluationConfig
 
 
+def valid_story(title: str) -> str:
+    return (
+        f"Title: {title}\n\n"
+        "The train arrived before dawn, and Mara stepped onto the platform with only a canvas bag and a sealed letter. "
+        "She followed the empty street to the harbor, where the tide was already pulling hard against the docks. "
+        "By sunrise she understood why the town had asked for her and why she could not leave unchanged."
+    )
+
+
 class PerformanceBenchmark:
     """Helper class for performance benchmarking."""
     
@@ -94,7 +103,7 @@ class TestQualityControlPerformanceBenchmarks:
         evaluation_config = EvaluationConfig()
         
         stories = [
-            {'id': i, 'story': f'Story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+            {'id': i, 'story': valid_story(f'Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
             for i in range(1000)
         ]
         
@@ -121,7 +130,7 @@ class TestQualityControlPerformanceBenchmarks:
         evaluation_config = EvaluationConfig()
         
         stories = [
-            {'id': i, 'story': f'Story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+            {'id': i, 'story': valid_story(f'Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
             for i in range(1000)
         ]
         
@@ -181,7 +190,7 @@ class TestQualityControlPerformanceBenchmarks:
         evaluation_config = EvaluationConfig()
         
         stories = [
-            {'id': i, 'story': f'Story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+            {'id': i, 'story': valid_story(f'Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
             for i in range(500)  # Smaller set due to retries
         ]
         
@@ -229,7 +238,7 @@ class TestQualityControlPerformanceBenchmarks:
             start_idx = i * batch_size
             end_idx = start_idx + batch_size if i < num_threads - 1 else total_stories
             batch = [
-                {'id': j, 'story': f'Story {j}', 'prompt': f'Prompt {j}', 'model': 'test-model'}
+                {'id': j, 'story': valid_story(f'Story {j}'), 'prompt': f'Prompt {j}', 'model': 'test-model'}
                 for j in range(start_idx, end_idx)
             ]
             story_batches.append(batch)
@@ -380,7 +389,7 @@ class TestQualityControlPerformanceBenchmarks:
         
         for batch_size in batch_sizes:
             stories = [
-                {'id': i, 'story': f'Story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+                {'id': i, 'story': valid_story(f'Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
                 for i in range(batch_size)
             ]
             
@@ -443,7 +452,7 @@ class TestQualityControlPerformanceBenchmarks:
         )
         
         stories = [
-            {'id': i, 'story': f'Story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+            {'id': i, 'story': valid_story(f'Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
             for i in range(500)
         ]
         evaluation_config = EvaluationConfig()

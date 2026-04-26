@@ -22,11 +22,13 @@
   "retry_delay": 1.0,
   "generation": {
     "temperature": 0.75,
-    "max_tokens": 6000,
+    "max_tokens": 5000,
     "top_p": 1.0,
     "top_k": 0,
     "repeat_penalty": 1.0,
-    "system_prompt": "You are a helpful assistant who writes engaging and original short stories."
+    "system_prompt": "You are a helpful assistant who writes engaging and original short stories.",
+    "ending_repair_enabled": true,
+    "ending_repair_min_words": 500
   },
   "evaluation": {
     "temperature": 0.0,

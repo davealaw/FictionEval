@@ -78,7 +78,12 @@ class TestPipelineIntegration(unittest.TestCase):
             GeneratedStory(
                 id=1,
                 prompt=self.sample_prompts[0]["prompt"],
-                story="Once upon a time, there was a robot named R2D2 who learned to love through friendship with humans. The end.",
+                story=(
+                    "Title: Tin Harbor Heart\n\n"
+                    "R2D2 repaired the harbor lights every morning before the ferries arrived. "
+                    "When a storm cut the city off from the mainland, he stayed behind to keep the beacons burning. "
+                    "By dawn the people understood that love had been in his choices long before he learned the word."
+                ),
                 model="test-generator",
                 theme=self.sample_prompts[0]["theme"],
                 time_period=self.sample_prompts[0]["time_period"],
@@ -88,7 +93,12 @@ class TestPipelineIntegration(unittest.TestCase):
             GeneratedStory(
                 id=2,
                 prompt=self.sample_prompts[1]["prompt"],
-                story="Sir Galahad embarked on a noble quest to find the Holy Grail, facing many challenges along the way. He succeeded.",
+                story=(
+                    "Title: The Last Mile of Snow\n\n"
+                    "Sir Galahad crossed the ridge after sunset and saw the ruined chapel below him. "
+                    "Inside, he found the relic guarded not by a beast but by the doubts he had carried from home. "
+                    "He reached the altar at first light and returned with less pride and more courage."
+                ),
                 model="test-generator",
                 theme=self.sample_prompts[1]["theme"],
                 time_period=self.sample_prompts[1]["time_period"],
@@ -98,7 +108,12 @@ class TestPipelineIntegration(unittest.TestCase):
             GeneratedStory(
                 id=3,
                 prompt=self.sample_prompts[2]["prompt"],
-                story="Detective Smith investigated the mysterious case of the missing diamond, using clever deduction to solve it.",
+                story=(
+                    "Title: The Case of the Silent Vault\n\n"
+                    "Detective Smith noticed the vault hinge before he listened to the widow's alibi. "
+                    "A smear of lampblack on the brass told him the door had been opened from the inside. "
+                    "By midnight he had the thief, the diamond, and the motive laid out beneath the station clock."
+                ),
                 model="test-generator",
                 theme=self.sample_prompts[2]["theme"],
                 time_period=self.sample_prompts[2]["time_period"],
@@ -207,7 +222,12 @@ class TestPipelineIntegration(unittest.TestCase):
                 mock_gen.side_effect = lambda prompt, config, model_key, story_id: GeneratedStory(
                     id=story_id,
                     prompt=prompt.prompt,
-                    story=f"Generated story {story_id}",
+                    story=(
+                        f"Title: Generated Story {story_id}\n\n"
+                        "A traveler arrived before dawn and found the square already waiting for trouble. "
+                        "They followed the sound of bells through empty streets and learned who had sent for them. "
+                        "By dusk the town was changed, and so were they."
+                    ),
                     model=model_key,
                     theme=prompt.theme,
                     time_period=prompt.time_period,

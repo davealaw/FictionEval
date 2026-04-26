@@ -17,6 +17,7 @@ from datetime import datetime
 from config.pipeline_config import EvaluationConfig
 from pipeline.model_manager import ModelManager, ModelManagerError
 from pipeline.quality_control import QualityController, QualityControlConfig, QualityResult
+from pipeline.story_validation import generation_failure_reason, generation_succeeded
 
 logger = logging.getLogger(__name__)
 
@@ -167,9 +168,7 @@ Story to evaluate:
         json_template = "{\n" + ",\n".join(json_fields) + ',\n  "summary": "Brief explanation of scores"\n}'
         
         # Build the complete prompt
-        prompt = f"""{config.system_prompt}
-
-Evaluate this story on a 1-5 scale for each criterion:
+        prompt = f"""Evaluate this story on a 1-5 scale for each criterion:
 
 {criteria_text}
 
@@ -410,13 +409,18 @@ Story to evaluate:
         logger.debug(f"Evaluation criteria: {adjusted_config.criteria}")
         logger.debug(f"Evaluation config: temp={adjusted_config.temperature}, max_tokens={adjusted_config.max_tokens}")
         
-        if not story_text or story_text == "[GENERATION FAILED]":
-            logger.warning(f"⚠️  Skipping evaluation of story {story_id}: no valid story content")
+        if not story_text or story_text == "[GENERATION FAILED]" or not generation_succeeded(story_data):
+            failure_reason = generation_failure_reason(story_data)
+            logger.warning(
+                "⚠️  Skipping evaluation of story %s: invalid generation output (%s)",
+                story_id,
+                failure_reason,
+            )
             skip_stats = (story_data.get('stats') or {}).copy()
             skip_stats.update({
-                'evaluation_error': 'no valid story content',
+                'evaluation_error': 'invalid generation output',
                 'failed': True,
-                'skip_reason': 'no_valid_story'
+                'skip_reason': failure_reason,
             })
             # Return story with default scores for failed generation
             return EvaluatedStory(
@@ -699,7 +703,7 @@ Story to evaluate:
             raise StoryEvaluationError("No evaluator model specified")
         
         # Count valid stories for evaluation
-        valid_stories = [s for s in stories if s.get('story') and s.get('story') != "[GENERATION FAILED]"]
+        valid_stories = [s for s in stories if generation_succeeded(s)]
         logger.info(f"📊 Found {len(valid_stories)}/{len(stories)} valid stories for evaluation")
         
         # Ensure the evaluator model is loaded

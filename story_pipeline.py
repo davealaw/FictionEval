@@ -18,11 +18,25 @@ from datetime import datetime
 
 import tqdm
 
-from config.pipeline_config import PipelineConfig, GenerationConfig, EvaluationConfig, load_default_config, merge_configs
+from config.pipeline_config import (
+    PipelineConfig,
+    GenerationConfig,
+    EvaluationConfig,
+    DEFAULT_GENERATION_MAX_TOKENS,
+    load_default_config,
+    merge_configs,
+)
 from pipeline.model_manager import ModelManager, ModelManagerError
-from pipeline.story_generator import StoryGenerator, StoryPrompt, GeneratedStory, StoryGenerationError
+from pipeline.story_generator import (
+    StoryGenerator,
+    StoryPrompt,
+    GeneratedStory,
+    StoryGenerationError,
+    StoryValidationError,
+)
 from pipeline.story_evaluator import StoryEvaluator, EvaluatedStory, StoryEvaluationError
 from pipeline.output_manager import OutputManager
+from pipeline.story_validation import generation_succeeded
 
 
 @dataclass
@@ -198,7 +212,10 @@ class StoryPipeline:
         for component_name in component_loggers:
             component_logger = logging.getLogger(component_name)
             component_logger.setLevel(logging.DEBUG)
-            # Component loggers will inherit handlers from parent
+            component_logger.handlers.clear()
+            component_logger.propagate = False
+            for handler in logger.handlers:
+                component_logger.addHandler(handler)
         
         logger.info(f"🔧 Logging initialized - Console: {logging.getLevelName(console_level)}, File: {log_file}")
         logger.debug(f"Configuration: verbose={self.config.verbose}, log_level={config_log_level}")
@@ -331,6 +348,21 @@ class StoryPipeline:
                     except (StoryGenerationError, ModelManagerError) as e:
                         self.logger.error(f"Failed to generate story {i + 1}: {e}")
                         self.errors.append(f"Generation {i + 1}: {e}")
+
+                        failure_stats = {'error': str(e), 'error_type': type(e).__name__}
+                        if isinstance(e, StoryValidationError):
+                            failure_stats.update({
+                                'validation_meta': e.validation_meta,
+                                'story_validation': e.validation_meta,
+                                'raw_response_length': len(e.raw_response or ''),
+                                'clean_story_length': len(e.cleaned_story or ''),
+                                'stop_reason': e.stop_reason,
+                                'failed': True,
+                            })
+                            if e.cleaned_story:
+                                failure_stats['clean_story_preview'] = e.cleaned_story[:500]
+                            if e.raw_response:
+                                failure_stats['raw_response_preview'] = e.raw_response[:500]
                         
                         # Create placeholder for failed generation
                         failed_story = GeneratedStory(
@@ -340,7 +372,7 @@ class StoryPipeline:
                             model=self.config.generator_model,
                             theme=prompt.theme,
                             time_period=prompt.time_period,
-                            stats={'error': str(e)},
+                            stats=failure_stats,
                             timestamp=datetime.now().isoformat()
                         )
                         generated_stories.append(failed_story)
@@ -353,7 +385,7 @@ class StoryPipeline:
                 if progress_bar:
                     progress_bar.close()
             
-            successful_generations = len([s for s in generated_stories if s.story != "[GENERATION FAILED]"])
+            successful_generations = len([s for s in generated_stories if generation_succeeded(s.to_dict())])
             self.logger.info(f"✅ Generation phase completed: {successful_generations}/{len(prompts)} successful")
             
             return generated_stories
@@ -535,7 +567,7 @@ class StoryPipeline:
                 if story.stats.get('tokens_per_second'):
                     generation_tokens_per_second.append(story.stats['tokens_per_second'])
             
-            if story.story and story.story != "[GENERATION FAILED]":
+            if generation_succeeded(story.to_dict()):
                 total_chars_generated += len(story.story)
         
         if generation_times:
@@ -571,7 +603,7 @@ class StoryPipeline:
         
         # Error rates
         total_stories = len(generated_stories)
-        failed_generations = len([s for s in generated_stories if s.story == "[GENERATION FAILED]"])
+        failed_generations = len([s for s in generated_stories if not generation_succeeded(s.to_dict())])
         failed_evaluations = len([s for s in evaluated_stories if s.stats and s.stats.get('evaluation_error')])
         
         metrics['error_rates'] = {
@@ -650,7 +682,7 @@ class StoryPipeline:
             
             # Calculate comprehensive results
             execution_time = time.time() - self.start_time
-            successful_generations = len([s for s in generated_stories if s.story != "[GENERATION FAILED]"])
+            successful_generations = len([s for s in generated_stories if generation_succeeded(s.to_dict())])
             successful_evaluations = len([s for s in evaluated_stories if s.scores and 'evaluation_error' not in (s.stats or {})])
             
             # Generate final statistics
@@ -951,8 +983,8 @@ OUTPUT FILES:
     gen_group = parser.add_argument_group('Generation Parameters')
     gen_group.add_argument('--temperature', type=float, default=0.75,
                           help='Generation temperature (default: 0.75)')
-    gen_group.add_argument('--max-tokens', type=int, default=6000,
-                          help='Maximum tokens for generation (default: 6000)')
+    gen_group.add_argument('--max-tokens', type=int, default=DEFAULT_GENERATION_MAX_TOKENS,
+                          help=f'Maximum tokens for generation (default: {DEFAULT_GENERATION_MAX_TOKENS})')
     gen_group.add_argument('--top-p', type=float, default=1.0,
                           help='Top-p sampling parameter (default: 1.0)')
     gen_group.add_argument('--top-k', type=int, default=0,
@@ -1092,7 +1124,7 @@ def main():
         generation_overrides = {}
         if args.temperature != 0.75:  # Only override if different from default
             generation_overrides['temperature'] = args.temperature
-        if args.max_tokens != 6000:
+        if args.max_tokens != DEFAULT_GENERATION_MAX_TOKENS:
             generation_overrides['max_tokens'] = args.max_tokens
         if args.top_p != 1.0:
             generation_overrides['top_p'] = args.top_p

@@ -24,6 +24,15 @@ from config.pipeline_config import EvaluationConfig
 from pipeline.model_manager import ModelManagerError
 
 
+def valid_story(title: str = "Test Story") -> str:
+    return (
+        f"Title: {title}\n\n"
+        "The train arrived before dawn, and Mara stepped onto the platform with only a canvas bag and a sealed letter. "
+        "She followed the empty street to the harbor, where the tide was already pulling hard against the docks. "
+        "By sunrise she understood why the town had asked for her and why she could not leave unchanged."
+    )
+
+
 # Global fixtures for all test classes
 @pytest.fixture
 def mock_model_manager():
@@ -58,7 +67,7 @@ def sample_story_data():
     return {
         "id": 1,
         "prompt": "Write a story about a robot",
-        "story": "Once upon a time, there was a robot named Bob who dreamed of becoming human.",
+        "story": valid_story("Bob of Tin Harbor"),
         "model": "test-model",
         "theme": "sci-fi",
         "time_period": "future",
@@ -80,7 +89,6 @@ class TestEvaluationPromptBuilding:
         story = "Test story content"
         prompt = evaluator._build_evaluation_prompt(story, sample_config)
         
-        assert "You are a literary critic." in prompt
         assert "Grammar and Spelling" in prompt
         assert "Engagement and Interest" in prompt
         assert "Originality and Avoidance of Tropes" in prompt
@@ -88,6 +96,7 @@ class TestEvaluationPromptBuilding:
         assert story in prompt
         assert '"grammar": x' in prompt
         assert '"engagement": x' in prompt
+        assert "You are a literary critic." not in prompt
     
     def test_build_evaluation_prompt_custom_criteria(self, evaluator):
         """Test building evaluation prompt with custom criteria."""
@@ -98,13 +107,13 @@ class TestEvaluationPromptBuilding:
         story = "Test story"
         prompt = evaluator._build_evaluation_prompt(story, config)
         
-        assert "Custom prompt" in prompt
         assert "Plot Structure and Pacing" in prompt
         assert "Dialogue Quality and Realism" in prompt
         assert "Setting Description and Atmosphere" in prompt
         assert '"plot": x' in prompt
         assert '"dialogue": x' in prompt
         assert '"setting": x' in prompt
+        assert "Custom prompt" not in prompt
     
     def test_build_evaluation_prompt_unknown_criteria(self, evaluator):
         """Test building evaluation prompt with unknown criteria."""
@@ -256,6 +265,53 @@ class TestSingleStoryEvaluation:
         
         assert result.scores is not None
         assert all(score == 0.0 for score in result.scores.values() if isinstance(score, (int, float)))
+
+    def test_evaluate_skips_invalid_generation_metadata(self, evaluator, mock_model_manager, sample_config):
+        """Non-empty stories with failed generation validation should not be evaluated."""
+        invalid_story_data = {
+            "id": 1,
+            "prompt": "Test prompt",
+            "story": "Title: Bad Output\n\nThis looks like a story, but it should not be evaluated.",
+            "model": "test-model",
+            "stats": {
+                "story_validation": {
+                    "passed": False,
+                    "error_code": "meta_contamination",
+                }
+            },
+        }
+
+        result = evaluator.evaluate_single_story(invalid_story_data, sample_config, "evaluator-model")
+
+        assert result.stats["evaluation_error"] == "invalid generation output"
+        assert result.stats["skip_reason"] == "meta_contamination"
+        mock_model_manager.query_for_evaluation.assert_not_called()
+
+    def test_evaluate_skips_stale_positive_generation_metadata(self, evaluator, mock_model_manager, sample_config):
+        """Stories should be revalidated before evaluation even if old metadata says passed=true."""
+        invalid_story_data = {
+            "id": 1,
+            "prompt": "Test prompt",
+            "story": (
+                "Title: The Masque of Truth\n\n"
+                "Thinking Process:\n"
+                "1. Pick the strongest title.\n"
+                "2. Draft the scenes afterward."
+            ),
+            "model": "test-model",
+            "stats": {
+                "story_validation": {
+                    "passed": True,
+                    "error_code": None,
+                }
+            },
+        }
+
+        result = evaluator.evaluate_single_story(invalid_story_data, sample_config, "evaluator-model")
+
+        assert result.stats["evaluation_error"] == "invalid generation output"
+        assert result.stats["skip_reason"] == "meta_contamination"
+        mock_model_manager.query_for_evaluation.assert_not_called()
     
     def test_evaluate_single_story_model_error(self, evaluator, mock_model_manager, sample_config, sample_story_data):
         """Test handling of model manager errors during evaluation."""
@@ -286,8 +342,8 @@ class TestBatchEvaluation:
     def test_evaluate_stories_success(self, evaluator, mock_model_manager, sample_config):
         """Test successful batch evaluation."""
         stories = [
-            {"id": 1, "story": "Story 1", "prompt": "Prompt 1", "model": "gen-model"},
-            {"id": 2, "story": "Story 2", "prompt": "Prompt 2", "model": "gen-model"}
+            {"id": 1, "story": valid_story("Story 1"), "prompt": "Prompt 1", "model": "gen-model"},
+            {"id": 2, "story": valid_story("Story 2"), "prompt": "Prompt 2", "model": "gen-model"}
         ]
         
         results = evaluator.evaluate_stories(stories, sample_config, "evaluator-model")
@@ -310,7 +366,7 @@ class TestBatchEvaluation:
     
     def test_evaluate_stories_no_model(self, evaluator, sample_config):
         """Test batch evaluation without specifying model."""
-        stories = [{"id": 1, "story": "Test", "prompt": "Test", "model": "gen"}]
+        stories = [{"id": 1, "story": valid_story("No Model"), "prompt": "Test", "model": "gen"}]
         
         with pytest.raises(StoryEvaluationError, match="No evaluator model"):
             evaluator.evaluate_stories(stories, sample_config, "")
@@ -318,7 +374,7 @@ class TestBatchEvaluation:
     def test_evaluate_stories_model_loading_failure(self, evaluator, mock_model_manager, sample_config):
         """Test batch evaluation when model loading fails."""
         mock_model_manager.load_model_if_needed.side_effect = Exception("Model loading failed")
-        stories = [{"id": 1, "story": "Test", "prompt": "Test", "model": "gen"}]
+        stories = [{"id": 1, "story": valid_story("Load Failure"), "prompt": "Test", "model": "gen"}]
         
         with pytest.raises(StoryEvaluationError, match="Failed to load evaluator model"):
             evaluator.evaluate_stories(stories, sample_config, "evaluator-model")
@@ -326,8 +382,8 @@ class TestBatchEvaluation:
     def test_evaluate_stories_partial_failures(self, evaluator, mock_model_manager, sample_config):
         """Test batch evaluation with some stories failing."""
         stories = [
-            {"id": 1, "story": "Story 1", "prompt": "Prompt 1", "model": "gen-model"},
-            {"id": 2, "story": "Story 2", "prompt": "Prompt 2", "model": "gen-model"}
+            {"id": 1, "story": valid_story("Story 1"), "prompt": "Prompt 1", "model": "gen-model"},
+            {"id": 2, "story": valid_story("Story 2"), "prompt": "Prompt 2", "model": "gen-model"}
         ]
         
         # Make the second evaluation fail
@@ -364,7 +420,7 @@ class TestConfigurationCustomization:
         
         story_data = {
             "id": 1,
-            "story": "Test story",
+            "story": valid_story("Custom Criteria"),
             "prompt": "Test prompt",
             "model": "gen-model"
         }
@@ -389,7 +445,7 @@ class TestConfigurationCustomization:
         
         story_data = {
             "id": 1,
-            "story": "Test story",
+            "story": valid_story("Minimal Criteria"),
             "prompt": "Test prompt", 
             "model": "gen-model"
         }

@@ -25,6 +25,8 @@ from pipeline.model_manager import (
     LMStudioConnectionError,
 )
 from pipeline.backends import ModelResponse
+from pipeline.backends.lmstudio_backend import LMStudioBackend
+from config.pipeline_config import EvaluationConfig, GenerationConfig
 
 
 def create_lmstudio_backend(models_with_arch, loaded_models):
@@ -199,6 +201,29 @@ class TestModelManager(unittest.TestCase):
         self.assertEqual(stats["tokens"], 10)
         self.backend.query.assert_called_once()
 
+    def test_query_for_generation_uses_config_system_prompt(self):
+        """Generation queries should forward the configured system prompt."""
+        config = GenerationConfig(system_prompt="Custom generator prompt")
+
+        self.manager.query_for_generation("Test prompt", "test-model-1", config)
+
+        self.assertEqual(
+            self.backend.query.call_args.kwargs["system_prompt"],
+            "Custom generator prompt",
+        )
+
+    def test_query_for_evaluation_uses_config_system_prompt(self):
+        """Evaluation queries should forward the configured system prompt."""
+        self.backend.query.reset_mock()
+        config = EvaluationConfig(system_prompt="Custom evaluator prompt")
+
+        self.manager.query_for_evaluation("Test prompt", "test-model-1", config)
+
+        self.assertEqual(
+            self.backend.query.call_args.kwargs["system_prompt"],
+            "Custom evaluator prompt",
+        )
+
     def test_cleanup_models(self):
         """Test cleanup of multiple models."""
         self.backend.unload_model.side_effect = [True, Exception("Unload failed")]
@@ -286,6 +311,18 @@ class TestRetryConfig(unittest.TestCase):
         self.assertEqual(config.base_delay, 0.5)
         self.assertEqual(config.max_delay, 20.0)
         self.assertEqual(config.exponential_base, 1.5)
+
+
+class TestLMStudioBackendStopReasonNormalization(unittest.TestCase):
+    """Test stop-reason normalization for LM Studio responses."""
+
+    def test_normalize_stop_reason_maps_lmstudio_variants(self):
+        self.assertEqual(LMStudioBackend._normalize_stop_reason("eosFound"), "eos")
+        self.assertEqual(
+            LMStudioBackend._normalize_stop_reason("maxPredictedTokensReached"),
+            "max_tokens",
+        )
+        self.assertEqual(LMStudioBackend._normalize_stop_reason("FAILED"), "error")
 
 
 class TestModelInfo(unittest.TestCase):

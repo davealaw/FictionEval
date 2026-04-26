@@ -26,6 +26,15 @@ from pipeline.model_manager import ModelManager
 from config.pipeline_config import EvaluationConfig
 
 
+def valid_story(title: str = "Test Story") -> str:
+    return (
+        f"Title: {title}\n\n"
+        "The train arrived before dawn, and Mara stepped onto the platform with only a canvas bag and a sealed letter. "
+        "She followed the empty street to the harbor, where the tide was already pulling hard against the docks. "
+        "By sunrise she understood why the town had asked for her and why she could not leave unchanged."
+    )
+
+
 class TestEndToEndQualityControlWorkflow:
     """End-to-end tests for complete quality control workflow."""
     
@@ -82,7 +91,7 @@ class TestEndToEndQualityControlWorkflow:
         
         story_data = {
             'id': 1,
-            'story': 'Once upon a time, there was a brave knight who saved the kingdom.',
+            'story': valid_story("Brave Knight"),
             'prompt': 'Write a story about a knight.',
             'model': 'test-model'
         }
@@ -120,7 +129,7 @@ class TestEndToEndQualityControlWorkflow:
         
         story_data = {
             'id': 1,
-            'story': 'A complex story that requires careful evaluation.',
+            'story': valid_story("Complex Story"),
             'prompt': 'Write a detailed story.',
             'model': 'test-model'
         }
@@ -156,7 +165,7 @@ class TestEndToEndQualityControlWorkflow:
         
         story_data = {
             'id': 1,
-            'story': 'A story that consistently fails evaluation.',
+            'story': valid_story("Failing Evaluation"),
             'prompt': 'Write a story.',
             'model': 'test-model'
         }
@@ -200,9 +209,9 @@ class TestEndToEndQualityControlWorkflow:
         evaluator = StoryEvaluator(mock_model_manager, quality_config)
         
         stories = [
-            {'id': 1, 'story': 'Good story 1', 'prompt': 'Prompt 1', 'model': 'test-model'},
-            {'id': 2, 'story': 'Problematic story 2', 'prompt': 'Prompt 2', 'model': 'test-model'},
-            {'id': 3, 'story': 'Error story 3', 'prompt': 'Prompt 3', 'model': 'test-model'},
+            {'id': 1, 'story': valid_story("Good Story 1"), 'prompt': 'Prompt 1', 'model': 'test-model'},
+            {'id': 2, 'story': valid_story("Problematic Story 2"), 'prompt': 'Prompt 2', 'model': 'test-model'},
+            {'id': 3, 'story': valid_story("Error Story 3"), 'prompt': 'Prompt 3', 'model': 'test-model'},
         ]
         
         results = evaluator.evaluate_stories(stories, evaluation_config, "test-model")
@@ -417,7 +426,7 @@ class TestQualityControlPerformance:
         """Test performance overhead of quality control for single evaluation."""
         story_data = {
             'id': 1,
-            'story': 'Test story for performance measurement.',
+            'story': valid_story("Performance Measurement"),
             'prompt': 'Write a test story.',
             'model': 'test-model'
         }
@@ -461,7 +470,7 @@ class TestQualityControlPerformance:
         """Test performance overhead of quality control for batch evaluation."""
         # Create batch of stories
         stories = [
-            {'id': i, 'story': f'Test story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+            {'id': i, 'story': valid_story(f'Test Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
             for i in range(50)
         ]
         evaluation_config = EvaluationConfig()
@@ -516,7 +525,7 @@ class TestQualityControlPerformance:
         evaluator = StoryEvaluator(mock_model_manager, quality_config)
         
         stories = [
-            {'id': i, 'story': f'Story {i}', 'prompt': f'Prompt {i}', 'model': 'test-model'}
+            {'id': i, 'story': valid_story(f'Story {i}'), 'prompt': f'Prompt {i}', 'model': 'test-model'}
             for i in range(25)
         ]
         evaluation_config = EvaluationConfig()
@@ -869,7 +878,7 @@ class TestQualityControlIntegrationWithPipeline:
         )
         evaluator = StoryEvaluator(mock_manager, quality_config)
         
-        story_data = {'id': 1, 'story': 'Test story', 'prompt': 'Test prompt', 'model': 'test-model'}
+        story_data = {'id': 1, 'story': valid_story("Integration Test"), 'prompt': 'Test prompt', 'model': 'test-model'}
         eval_config = EvaluationConfig(max_tokens=512)
         
         result = evaluator.evaluate_single_story(story_data, eval_config, "test-model")
@@ -896,7 +905,7 @@ class TestQualityControlIntegrationWithPipeline:
         
         evaluator = StoryEvaluator(mock_manager)  # No quality control config
         
-        story_data = {'id': 1, 'story': 'Test story', 'prompt': 'Test prompt', 'model': 'test-model'}
+        story_data = {'id': 1, 'story': valid_story("Fallback Test"), 'prompt': 'Test prompt', 'model': 'test-model'}
         eval_config = EvaluationConfig()
         
         result = evaluator.evaluate_single_story(story_data, eval_config, "test-model")

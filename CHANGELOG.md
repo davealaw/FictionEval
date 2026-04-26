@@ -12,6 +12,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0] - 2026-04-26
+
+### Added
+- **Shared story validation module** for consistent extraction, validation, success accounting, and failure reasons across generation, evaluation, and reporting
+- **Generation recovery flow** with adaptive token-budget retries, continuation requests for missing endings, and ending-only repair for long usable story prefixes
+- **Story validation metadata** in generation stats, including validation pass/fail state, word/sentence counts, contamination flags, completion status, and recovery details
+- **Configuration controls** for adaptive token retry, continuation, and ending repair behavior
+
+### Changed
+- **Generated story output** now stores cleaned story text instead of raw model responses with contract markers or leaked reasoning wrappers
+- **Default generation token cap** is centralized at 5000 tokens across config and CLI defaults, with adaptive retry handling token pressure
+- **Generation/evaluation success metrics** now count only stories that pass shared validation
+- **Invalid generation outputs** are skipped before evaluation with structured skip reasons
+- **LM Studio stop reasons** are normalized for more reliable truncation and completion handling
+- **Generator and evaluator system prompts** are passed through backend system-prompt handling instead of being embedded directly in user prompts
+
+### Fixed
+- **Placeholder, outline, meta-contaminated, refusal, and incomplete outputs** no longer count as successful generations
+- **Summary statistics** no longer include invalid generations or evaluations derived from invalid stories
+- **Logging setup** now attaches configured handlers directly to component loggers to keep debug/file logging consistent
+- **Runtime requirements** now include the dataset dependency used by prompt extraction and analysis utilities
+
+### Documentation
+- **README** updated for generation validation and recovery behavior, current project structure, valid documentation links, cloud/local requirements, and current output metadata
+
+---
+
 ## [1.1.1] - 2025-12-29
 
 ### Changed

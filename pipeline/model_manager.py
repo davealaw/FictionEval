@@ -593,6 +593,7 @@ class ModelManager:
             current=current,
             backend="generator",
             config=self._build_generation_config_dict(config),
+            system_prompt=config.system_prompt,
         )
 
     def query_for_evaluation(
@@ -605,6 +606,7 @@ class ModelManager:
             current=current,
             backend="evaluator",
             config=self._build_evaluation_config_dict(config),
+            system_prompt=config.system_prompt,
         )
 
     def query_model_with_validation(

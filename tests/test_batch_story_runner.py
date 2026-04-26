@@ -303,6 +303,15 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         self.mock_args.python_exe = sys.executable
         self.mock_args.workdir = None
         self.mock_args.passthrough = []
+        self.mock_args.generator_backend = "lmstudio"
+        self.mock_args.evaluator_backend = None
+        self.mock_args.generator_api_url = None
+        self.mock_args.generator_api_key = None
+        self.mock_args.evaluator_api_url = None
+        self.mock_args.evaluator_api_key = None
+        self.mock_args.cloud_timeout = None
+        self.mock_args.cloud_max_retries = None
+        self.mock_args.cloud_retry_delay = None
         
         # Create test models file
         with open(self.mock_args.models_file, 'w') as f:
@@ -321,7 +330,7 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         runner = AdvancedBatchRunner(self.mock_args)
         
         self.assertEqual(len(runner.models), 3)
-        self.assertEqual(runner.models, ["model1", "model2", "model3"])
+        self.assertEqual([entry.model_key for entry in runner.models], ["model1", "model2", "model3"])
         self.assertIsNotNone(runner.batch_id)
         self.assertIsNotNone(runner.state_manager)
         self.assertIsNotNone(runner.logger)
@@ -335,7 +344,7 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         runner = AdvancedBatchRunner(self.mock_args)
         models = runner.read_models(self.mock_args.models_file)
         
-        self.assertEqual(models, ["model1", "model2", "model3"])
+        self.assertEqual([entry.model_key for entry in models], ["model1", "model2", "model3"])
     
     def test_read_models_file_not_found(self):
         """Test model reading with missing file"""
@@ -388,9 +397,9 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         # Mock log file
         with patch('builtins.open', mock_open()) as mock_file:
             runner = AdvancedBatchRunner(self.mock_args)
-            result = runner.run_single_model("test-model", 0)
+            result = runner.run_single_model(runner.models[0], 0)
         
-        self.assertEqual(result.model, "test-model")
+        self.assertEqual(result.model, "lmstudio:model1")
         self.assertTrue(result.success)
         self.assertEqual(result.exit_code, 0)
         self.assertEqual(result.stories_generated, 3)
@@ -410,9 +419,9 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         
         with patch('builtins.open', mock_open()):
             runner = AdvancedBatchRunner(self.mock_args)
-            result = runner.run_single_model("failed-model", 0)
+            result = runner.run_single_model(runner.models[0], 0)
         
-        self.assertEqual(result.model, "failed-model")
+        self.assertEqual(result.model, "lmstudio:model1")
         self.assertFalse(result.success)
         self.assertEqual(result.exit_code, 1)
         self.assertIsNotNone(result.error_message)
@@ -440,7 +449,7 @@ class TestAdvancedBatchRunner(unittest.TestCase):
         
         with patch('builtins.open', mock_open()):
             runner = AdvancedBatchRunner(self.mock_args)
-            result = runner.run_single_model("test-model", 0)
+            result = runner.run_single_model(runner.models[0], 0)
         
         self.assertEqual(result.stories_generated, 5)
         self.assertEqual(result.stories_evaluated, 5)
@@ -477,6 +486,15 @@ class TestBatchRunnerIntegration(unittest.TestCase):
         mock_args.python_exe = sys.executable
         mock_args.workdir = None
         mock_args.passthrough = []
+        mock_args.generator_backend = "lmstudio"
+        mock_args.evaluator_backend = None
+        mock_args.generator_api_url = None
+        mock_args.generator_api_key = None
+        mock_args.evaluator_api_url = None
+        mock_args.evaluator_api_key = None
+        mock_args.cloud_timeout = None
+        mock_args.cloud_max_retries = None
+        mock_args.cloud_retry_delay = None
         
         # Create models file
         with open(mock_args.models_file, 'w') as f:

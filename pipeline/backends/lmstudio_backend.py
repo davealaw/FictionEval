@@ -41,6 +41,32 @@ class LMStudioBackend(ModelBackend):
             raise BackendError("lmstudio library not installed")
         self.timeout = timeout
 
+    @staticmethod
+    def _normalize_stop_reason(stop_reason: Any) -> str:
+        if stop_reason is None:
+            return "unknown"
+
+        normalized = str(stop_reason).strip()
+        if not normalized:
+            return "unknown"
+
+        lowered = normalized.lower()
+        if lowered in {"stop", "eos", "eosfound", "end_of_text", "finished", "success"}:
+            return "eos"
+        if lowered in {
+            "length",
+            "max_tokens",
+            "maxtokens",
+            "maxpredictedtokensreached",
+            "truncated",
+            "limit",
+            "token_limit",
+        }:
+            return "max_tokens"
+        if lowered in {"error", "failed", "exception"}:
+            return "error"
+        return lowered
+
     def query(
         self,
         prompt: str,
@@ -73,7 +99,7 @@ class LMStudioBackend(ModelBackend):
                 "prompt_tokens": response.stats.prompt_tokens_count,
                 "completion_tokens": response.stats.predicted_tokens_count,
                 "total_tokens": response.stats.total_tokens_count,
-                "stop_reason": response.stats.stop_reason,
+                "stop_reason": self._normalize_stop_reason(response.stats.stop_reason),
                 "structured": response.structured,
                 "backend": "lmstudio",
             }

@@ -20,6 +20,15 @@ from pipeline.quality_control import (
 from config.pipeline_config import EvaluationConfig
 
 
+def valid_story(title: str = "Test Story") -> str:
+    return (
+        f"Title: {title}\n\n"
+        "The train arrived before dawn, and Mara stepped onto the platform with only a canvas bag and a sealed letter. "
+        "She followed the empty street to the harbor, where the tide was already pulling hard against the docks. "
+        "By sunrise she understood why the town had asked for her and why she could not leave unchanged."
+    )
+
+
 class TestStoryEvaluatorQualityControl:
     """Test suite for StoryEvaluator quality control integration."""
     
@@ -70,7 +79,7 @@ class TestStoryEvaluatorQualityControl:
         """Create sample story data for testing."""
         return {
             'id': 1,
-            'story': 'Once upon a time, there was a brave knight who saved the kingdom.',
+            'story': valid_story("Brave Knight"),
             'prompt': 'Write a story about a knight.',
             'model': 'test-model'
         }
@@ -246,9 +255,9 @@ class TestStoryEvaluatorQualityControl:
     def test_batch_evaluation_with_quality_control(self, mock_model_manager, quality_control_config, evaluation_config):
         """Test batch evaluation with quality control enabled."""
         stories = [
-            {'id': 1, 'story': 'Story 1', 'prompt': 'Prompt 1', 'model': 'test-model'},
-            {'id': 2, 'story': 'Story 2', 'prompt': 'Prompt 2', 'model': 'test-model'},
-            {'id': 3, 'story': 'Story 3', 'prompt': 'Prompt 3', 'model': 'test-model'}
+            {'id': 1, 'story': valid_story("Story 1"), 'prompt': 'Prompt 1', 'model': 'test-model'},
+            {'id': 2, 'story': valid_story("Story 2"), 'prompt': 'Prompt 2', 'model': 'test-model'},
+            {'id': 3, 'story': valid_story("Story 3"), 'prompt': 'Prompt 3', 'model': 'test-model'}
         ]
         
         evaluator = StoryEvaluator(mock_model_manager, quality_control_config)
@@ -262,8 +271,8 @@ class TestStoryEvaluatorQualityControl:
     def test_quality_metrics_tracking_in_batch(self, mock_model_manager, quality_control_config, evaluation_config):
         """Test that quality metrics are properly tracked during batch evaluation."""
         stories = [
-            {'id': 1, 'story': 'Story 1', 'prompt': 'Prompt 1', 'model': 'test-model'},
-            {'id': 2, 'story': 'Story 2', 'prompt': 'Prompt 2', 'model': 'test-model'}
+            {'id': 1, 'story': valid_story("Story 1"), 'prompt': 'Prompt 1', 'model': 'test-model'},
+            {'id': 2, 'story': valid_story("Story 2"), 'prompt': 'Prompt 2', 'model': 'test-model'}
         ]
         
         evaluator = StoryEvaluator(mock_model_manager, quality_control_config)
@@ -410,7 +419,7 @@ class TestQualityControlIntegrationEdgeCases:
         # Mock quality controller to raise exception
         evaluator.quality_controller.validate_evaluation = Mock(side_effect=Exception("Quality control error"))
         
-        story_data = {'id': 1, 'story': 'Test story', 'prompt': 'Write a story', 'model': 'test-model'}
+        story_data = {'id': 1, 'story': valid_story("Exception Path"), 'prompt': 'Write a story', 'model': 'test-model'}
         evaluation_config = EvaluationConfig()
         
         # Should still complete evaluation despite quality control error

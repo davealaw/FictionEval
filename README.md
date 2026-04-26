@@ -118,7 +118,8 @@ export OPENROUTER_API_KEY="sk-or-..."
 
 FictionEval consists of integrated modules that work together to assess LLM creative writing capabilities:
 
-- **Story Generator**: Creates stories from standardized prompts with validation and metadata
+- **Story Generator**: Creates stories from standardized prompts with shared validation, recovery, and metadata
+- **Story Validation**: Extracts clean story text, rejects placeholders/meta output, and tracks validation metadata
 - **Story Evaluator**: Evaluates stories against multiple criteria with robust parsing
 - **Model Manager**: Handles model loading, switching, and error recovery
 - **Output Manager**: Exports benchmark results in multiple formats with comprehensive statistics
@@ -126,6 +127,7 @@ FictionEval consists of integrated modules that work together to assess LLM crea
 ### Key Features
 
 - **Automated Benchmarking**: Single command for generation → evaluation → analysis
+- **Generation Recovery**: Adaptive token retries, continuation, and ending repair for truncated stories
 - **Robust Error Handling**: Comprehensive retry logic and graceful failure recovery
 - **Flexible Evaluation**: Multiple benchmark configurations for different research needs
 - **Progress Tracking**: Real-time progress bars and detailed logging
@@ -140,17 +142,19 @@ FictionEval consists of integrated modules that work together to assess LLM crea
 ├── story_pipeline.py              # Single-model benchmarking CLI
 ├── story_pipeline_enhanced.py     # Enhanced CLI with multi-model support
 ├── batch_story_runner.py          # Advanced batch runner with shared state
-├── model_handling.py              # Core model interface
 ├── config/                        # Benchmark configurations and presets
-├── pipeline/                      # Core benchmarking modules
+├── pipeline/                      # Core benchmarking modules and backends
+│   ├── backends/                  # LM Studio and cloud backend adapters
+│   ├── model_handling.py          # LM Studio utility functions
+│   └── story_validation.py        # Shared story extraction and validation
 ├── tests/                         # Comprehensive test suite
 ├── data/                          # Story prompts and benchmark datasets
 ├── scripts/                       # Analysis and utility scripts
 ├── docs/                          # Documentation
-└── archive/                       # Legacy files
+└── dev-tools/                     # Development and integration utilities
 ```
 
-See [WARP_PROJECT_INDEX.md](WARP_PROJECT_INDEX.md) for detailed project management and [BATCH_ARCHITECTURE_DECISION.md](BATCH_ARCHITECTURE_DECISION.md) for batch processing architecture details.
+See [Project Structure](docs/PROJECT_STRUCTURE.md) and [Pipeline Usage Guide](docs/PIPELINE_USAGE_GUIDE.md) for deeper layout and usage details.
 
 ---
 
@@ -398,6 +402,34 @@ If no prefix is provided, the default is `--generator-backend` (or `lmstudio` if
 
 ---
 
+## Generation Validation & Recovery
+
+FictionEval validates generated stories before evaluation so failed generations do not inflate success or scoring metrics. The shared validator:
+
+- Extracts clean story text from `<<<BEGIN_STORY>>>` / `<<<END_STORY>>>` responses
+- Removes common thinking/channel wrappers and ignores echoed contract examples
+- Rejects placeholder templates, refusal messages, outlines, meta commentary, incomplete endings, and truncated stories
+- Records validation metadata in `stats.story_validation`
+
+The default generation token cap is `5000`. If a response appears token-capped or incomplete, the generator can retry with a larger budget, request a continuation, or repair only the ending of a long usable prefix.
+
+```json
+{
+  "generation": {
+    "max_tokens": 5000,
+    "adaptive_token_retry_enabled": true,
+    "adaptive_token_retry_factor": 1.5,
+    "continue_on_missing_end": true,
+    "continuation_max_tokens": null,
+    "ending_repair_enabled": true,
+    "ending_repair_min_words": 500,
+    "ending_repair_max_tokens": null
+  }
+}
+```
+
+---
+
 ## 📊 Benchmark Configurations
 
 | Configuration | Use Case | Models | Features |
@@ -422,10 +454,16 @@ If no prefix is provided, the default is `--generator-backend` (or `lmstudio` if
 {
   "id": 1,
   "prompt": "Write a story about...",
-  "story": "Once upon a time...",
+  "story": "Title: The Signal\n\nOnce upon a time...",
   "model": "llama-3.2-3b",
   "scores": {"grammar": 4.2, "engagement": 3.8, "total_score": 4.0},
-  "stats": {"generation_time": 2.3, "tokens_per_second": 45.2}
+  "stats": {
+    "generation_time": 2.3,
+    "tokens_per_second": 45.2,
+    "story_validation": {"passed": true, "word_count": 742, "complete_ending": true},
+    "continuation_used": false,
+    "ending_repair_used": false
+  }
 }
 ```
 
@@ -499,7 +537,7 @@ FictionEval includes intelligent quality control that monitors evaluation reliab
 ```bash
 # Enable quality control with retry logic
 python story_pipeline.py \
-  --config config/advanced_quality_control.json \
+  --config config/default_config.json \
   --prompts data/story_prompts.jsonl
 ```
 
@@ -529,14 +567,14 @@ python story_pipeline.py \
 ```
 
 See [Quality Control Configuration Guide](docs/QUALITY_CONTROL_CONFIGURATION.md) for detailed setup.
+See `config/quality_control_examples.json` for reusable quality-control presets.
 
 ---
 
 ## 📚 Documentation
 
 ### 📝 Core Documentation
-- **[Project Management Hub](WARP_PROJECT_INDEX.md)**: Central navigation and management guide
-- **[Batch Architecture Decision](BATCH_ARCHITECTURE_DECISION.md)**: Detailed analysis of batch processing approaches
+- **[Project Structure](docs/PROJECT_STRUCTURE.md)**: Repository layout and module overview
 - **[Usage Guide](docs/PIPELINE_USAGE_GUIDE.md)**: Comprehensive examples and configuration
 - **[Quality Control Guide](docs/QUALITY_CONTROL_CONFIGURATION.md)**: Quality control setup and configuration
 - **[Quality Control Troubleshooting](docs/QUALITY_CONTROL_TROUBLESHOOTING.md)**: Detailed troubleshooting guide
@@ -551,21 +589,6 @@ python story_pipeline_enhanced.py --help
 
 # Batch runner
 python batch_story_runner.py --help
-
-# Project management script
-./project_manager.sh help
-```
-
-### 🚀 Quick Access
-```bash
-# Load convenient aliases
-source aliases.sh
-
-# Then use shortcuts:
-feval               # Navigate to project
-fevalhealth         # Run health check
-feval-creative      # Run creative benchmark
-fevaltest all       # Run all tests
 ```
 
 ---
@@ -576,20 +599,23 @@ fevaltest all       # Run all tests
 pip install -r requirements.txt
 ```
 
-**Dependencies**: `openai`, `tqdm`, `pandas`, `datasets` (see requirements.txt)
+**Dependencies**: `lmstudio`, `openai`, `tqdm`, `pandas`, `matplotlib`, `seaborn`, `datasets` (see requirements.txt)
 
 **System Requirements**:
-- LM Studio running locally
 - Python 3.8+
-- Models loaded in LM Studio
+- LM Studio running locally for the `lmstudio` backend
+- OpenAI/OpenRouter-compatible endpoint and API key for the `cloud` backend
+- Generator and evaluator models available in the selected backend
 
 ---
 
 ## 💡 Key Features
 
 - **🔄 Automated Benchmarking**: Single command for complete LLM assessment
+- **🧹 Generation Validation**: Clean story extraction, contamination detection, and recovery metadata
 - **📦 Multi-Model Processing**: Two approaches for batch benchmarking (integrated + isolated)
 - **🛡️ Robust Error Handling**: Retry logic and graceful failure recovery  
+- **☁️ Cloud Backend Support**: OpenAI/OpenRouter-compatible generator and evaluator backends
 - **📊 Multi-Criteria Evaluation**: Configurable criteria and detailed scoring
 - **⚡ Performance Monitoring**: Timing statistics and throughput metrics
 - **🔧 Flexible Configuration**: Multiple benchmark presets and CLI overrides
@@ -599,7 +625,6 @@ pip install -r requirements.txt
 - **🛡️ Process Isolation**: Maximum safety with separate process execution option
 - **🧪 Extensive Testing**: Comprehensive test suite with mocking
 - **📏 Research Documentation**: Usage guides and benchmarking methodology
-- **🚀 Project Management**: Integrated tooling for development and maintenance
 
 ---
 
