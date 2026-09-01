@@ -33,8 +33,7 @@ def read_requirements():
 setup(
     name="fictioneval",
     version="1.2.1",
-    author="Dave Alaw",
-    author_email="dave@example.com",
+    author="Dave A. Law",
     description="LM Studio Story Evaluation Benchmark - Comprehensive LLM creative writing assessment",
     long_description=read_readme(),
     long_description_content_type="text/markdown",
@@ -58,6 +57,8 @@ setup(
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
         "Operating System :: OS Independent",
     ],
     python_requires=">=3.8",
