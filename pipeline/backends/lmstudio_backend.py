@@ -1,7 +1,9 @@
 """LM Studio backend implementation using lmstudio-python library."""
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Mapping
 from typing import Any, Dict, List, Optional
 
 from .base import BackendError, ModelBackend, ModelResponse
@@ -93,7 +95,22 @@ class LMStudioBackend(ModelBackend):
                 "maxTokens": config.get("max_tokens", defaults.get("maxTokens", 2000)),
             }
 
-            response = model.respond(chat, config=gen_params)
+            response_format = config.get("response_format")
+            response = model.respond(
+                chat,
+                config=gen_params,
+                response_format=response_format,
+            )
+
+            # lmstudio-python 1.x exposes validated structured data through
+            # ``parsed``. Serializing that value gives downstream code the JSON
+            # it requested instead of any model analysis present in ``content``.
+            parsed = getattr(response, "parsed", None)
+            if response_format and getattr(response, "structured", False) and isinstance(parsed, Mapping):
+                content = json.dumps(parsed, ensure_ascii=False)
+            else:
+                content = response.content
+
             stats = {
                 "tokens_per_second": response.stats.tokens_per_second,
                 "prompt_tokens": response.stats.prompt_tokens_count,
@@ -103,7 +120,7 @@ class LMStudioBackend(ModelBackend):
                 "structured": response.structured,
                 "backend": "lmstudio",
             }
-            return ModelResponse(content=response.content.strip(), stats=stats)
+            return ModelResponse(content=content.strip(), stats=stats)
 
         except Exception as exc:
             logger.error("LM Studio query failed: %s", exc)

@@ -575,12 +575,32 @@ class ModelManager:
         }
 
     def _build_evaluation_config_dict(self, config: "EvaluationConfig") -> Dict[str, Any]:
+        score_properties = {
+            criterion: {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5,
+            }
+            for criterion in config.criteria
+        }
+        response_schema = {
+            "type": "object",
+            "properties": {
+                **score_properties,
+                "summary": {"type": "string"},
+            },
+            "required": [*config.criteria, "summary"],
+            "additionalProperties": False,
+        }
         return {
             "temperature": config.temperature,
             "max_tokens": config.max_tokens,
             "top_p": 1.0,
             "top_k": 0,
             "repeat_penalty": 1.0,
+            # LM Studio accepts a JSON Schema directly as response_format. Other
+            # backends may ignore this and still follow the JSON prompt contract.
+            "response_format": response_schema,
         }
 
     def query_for_generation(

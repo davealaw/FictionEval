@@ -12,6 +12,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.1] - 2026-09-01
+
+### Changed
+- **LM Studio evaluation requests** now use a required JSON Schema and consume the SDK's validated structured response when available
+- **Evaluation quality control** is now wired into the standard story pipeline so truncated responses retry with increased token limits
+- **LM Studio runtime requirement** is raised to 1.5.0 for the structured-response API used by evaluations
+
+### Fixed
+- **Neutral-score regression** no longer converts malformed, truncated, or analysis-only evaluator responses into apparently valid `3.0` scores
+- **Evaluation failure accounting** now marks responses with no extractable rubric scores as failed instead of including them in benchmark averages
+- **Evaluator prompts** explicitly require immediate JSON without reasoning, markdown, or surrounding prose
+
+### Tests
+- Added regression coverage for structured LM Studio responses, required evaluation schemas, unrelated JSON objects, and scoreless parsing failures
+- All 456 tests pass
+
+---
+
 ## [1.2.0] - 2026-04-26
 
 ### Added

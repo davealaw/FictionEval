@@ -226,10 +226,16 @@ class TestJSONParsing:
         response = "This is just plain text with no scores or structure."
         criteria = ["grammar", "engagement"]
         
-        # Should fall back to default scores
-        result = evaluator.parse_evaluation_response(response, criteria)
-        assert result["grammar"] == 3.0
-        assert result["engagement"] == 3.0
+        # A response with no scores must not masquerade as a neutral evaluation.
+        with pytest.raises(EvaluationParsingError, match="none of the expected"):
+            evaluator.parse_evaluation_response(response, criteria)
+
+    def test_parse_unrelated_json_does_not_create_neutral_scores(self, evaluator):
+        """Analysis JSON without rubric keys is not a successful evaluation."""
+        response = '{"analysis": "The story has a clear arc", "summary": "Good"}'
+
+        with pytest.raises(EvaluationParsingError, match="none of the expected"):
+            evaluator.parse_evaluation_response(response, ["grammar", "engagement"])
 
 
 class TestSingleStoryEvaluation:
@@ -330,10 +336,11 @@ class TestSingleStoryEvaluation:
         
         result = evaluator.evaluate_single_story(sample_story_data, sample_config, "evaluator-model")
         
-        # Should still return a result with default scores
+        # A parsing failure must remain visible instead of becoming 3.0 scores.
         assert result.scores is not None
-        assert all(score == 3.0 for criterion, score in result.scores.items() 
-                  if criterion in sample_config.criteria)
+        assert all(result.scores[criterion] is None for criterion in sample_config.criteria)
+        assert result.scores["parsing_error"] is True
+        assert "evaluation_error" in result.stats
 
 
 class TestBatchEvaluation:

@@ -35,6 +35,7 @@ from pipeline.story_generator import (
     StoryValidationError,
 )
 from pipeline.story_evaluator import StoryEvaluator, EvaluatedStory, StoryEvaluationError
+from pipeline.quality_control import QualityControlConfig
 from pipeline.output_manager import OutputManager
 from pipeline.story_validation import generation_succeeded
 
@@ -119,7 +120,16 @@ class StoryPipeline:
         # Initialize pipeline components with backend-aware configuration
         self.model_manager = ModelManager.from_config(config)
         self.story_generator = StoryGenerator(self.model_manager)
-        self.story_evaluator = StoryEvaluator(self.model_manager)
+        quality_control_config = None
+        raw_quality_config = config.evaluation.quality_control_config
+        if isinstance(raw_quality_config, QualityControlConfig):
+            quality_control_config = raw_quality_config
+        elif isinstance(raw_quality_config, dict):
+            quality_control_config = QualityControlConfig.from_dict(raw_quality_config)
+        self.story_evaluator = StoryEvaluator(
+            self.model_manager,
+            quality_control_config=quality_control_config,
+        )
         self.output_manager = OutputManager(config.output_dir)
         
         # Pipeline state

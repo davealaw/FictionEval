@@ -8,6 +8,7 @@ import sys
 import unittest
 import time
 import logging
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from pathlib import Path
 
@@ -224,6 +225,21 @@ class TestModelManager(unittest.TestCase):
             "Custom evaluator prompt",
         )
 
+    def test_query_for_evaluation_requests_required_score_schema(self):
+        """Evaluation queries should request a complete structured score object."""
+        self.backend.query.reset_mock()
+        config = EvaluationConfig(criteria=["grammar", "engagement"])
+
+        self.manager.query_for_evaluation("Test prompt", "test-model-1", config)
+
+        response_format = self.backend.query.call_args.kwargs["config"]["response_format"]
+        self.assertEqual(
+            response_format["required"],
+            ["grammar", "engagement", "summary"],
+        )
+        self.assertEqual(response_format["properties"]["grammar"]["minimum"], 1)
+        self.assertEqual(response_format["properties"]["grammar"]["maximum"], 5)
+
     def test_cleanup_models(self):
         """Test cleanup of multiple models."""
         self.backend.unload_model.side_effect = [True, Exception("Unload failed")]
@@ -323,6 +339,43 @@ class TestLMStudioBackendStopReasonNormalization(unittest.TestCase):
             "max_tokens",
         )
         self.assertEqual(LMStudioBackend._normalize_stop_reason("FAILED"), "error")
+
+    @patch("pipeline.backends.lmstudio_backend.lmstudio.Chat")
+    @patch("pipeline.backends.lmstudio_backend.lmstudio.llm")
+    def test_structured_response_uses_parsed_json(self, mock_llm, mock_chat):
+        """SDK structured data should replace analysis text for evaluation parsing."""
+        response = SimpleNamespace(
+            content="analysis that does not contain scores",
+            parsed={"grammar": 4, "engagement": 5, "summary": "Strong"},
+            structured=True,
+            stats=SimpleNamespace(
+                tokens_per_second=10.0,
+                prompt_tokens_count=20,
+                predicted_tokens_count=10,
+                total_tokens_count=30,
+                stop_reason="eosFound",
+            ),
+        )
+        model = mock_llm.return_value
+        model.respond.return_value = response
+        schema = {
+            "type": "object",
+            "properties": {"grammar": {"type": "number"}},
+            "required": ["grammar"],
+        }
+
+        result = LMStudioBackend().query(
+            "Evaluate",
+            "test-model",
+            config={"response_format": schema},
+        )
+
+        self.assertEqual(
+            result.content,
+            '{"grammar": 4, "engagement": 5, "summary": "Strong"}',
+        )
+        self.assertEqual(model.respond.call_args.kwargs["response_format"], schema)
+        self.assertTrue(result.stats["structured"])
 
 
 class TestModelInfo(unittest.TestCase):

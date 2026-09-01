@@ -175,6 +175,8 @@ Story to evaluate:
 Respond with valid JSON only:
 {json_template}
 
+Do not include analysis, reasoning, markdown, or any text outside the JSON object.
+
 Story to evaluate:
 "{story}"
 """
@@ -241,6 +243,15 @@ Story to evaluate:
                 parsed = json.loads(candidate)
                 
                 if not isinstance(parsed, dict):
+                    continue
+
+                present_criteria = [
+                    criterion for criterion in expected_criteria if criterion in parsed
+                ]
+                if not present_criteria:
+                    parsing_errors.append(
+                        f"JSON object contains none of the expected criteria: {expected_criteria}"
+                    )
                     continue
                 
                 # Validate that we have the expected criteria
@@ -310,6 +321,7 @@ Story to evaluate:
             EvaluationParsingError: If fallback extraction fails
         """
         scores = {}
+        extracted_count = 0
         
         # Try to extract scores using various patterns
         for criterion in expected_criteria:
@@ -328,6 +340,7 @@ Story to evaluate:
                         score = float(matches[0])
                         if 1 <= score <= 5:
                             scores[criterion] = score
+                            extracted_count += 1
                             score_found = True
                             break
                     except ValueError:
@@ -337,6 +350,11 @@ Story to evaluate:
             if not score_found:
                 scores[criterion] = 3.0
                 logger.warning(f"Could not extract score for {criterion}, using default 3.0")
+
+        if extracted_count == 0:
+            raise EvaluationParsingError(
+                "Response contained none of the expected evaluation scores"
+            )
         
         # Try to extract summary
         summary_patterns = [
@@ -534,14 +552,14 @@ Story to evaluate:
                 logger.error(f"💥 Failed to parse evaluation for story {story_id} after {parsing_duration:.3f}s: {e}")
                 logger.debug(f"Raw response that failed parsing: {response[:500]}..." if response else "Empty response")
                 
-                # Use default scores if parsing fails
+                # Do not turn a malformed or truncated response into apparently
+                # valid neutral scores. Keep the failure visible to reporting.
                 scores = {
-                    **{criterion: 3.0 for criterion in adjusted_config.criteria},
+                    **{criterion: None for criterion in adjusted_config.criteria},
                     'summary': f'Evaluation parsing failed: {str(e)[:100]}',
-                    'total_score': 3.0,
                     'parsing_error': True
                 }
-                logger.warning(f"⚠️  Using default scores for story {story_id} due to parsing failure")
+                logger.warning(f"⚠️  Marking story {story_id} evaluation as failed")
             
             # Create evaluated story object
             evaluated_story = EvaluatedStory(
@@ -586,6 +604,9 @@ Story to evaluate:
             # Update stats with comprehensive evaluation timing and metrics
             if evaluated_story.stats is None:
                 evaluated_story.stats = {}
+
+            if scores.get('parsing_error'):
+                evaluated_story.stats['evaluation_error'] = scores['summary']
             
             total_evaluation_time = time.time() - evaluation_start_time
             
